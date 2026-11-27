@@ -22,12 +22,12 @@
    - **Use Case 3 (Adaptive Action & Impact Tracking):** Marking actions `COMPLETED` (`PATCH /api/v1/actions/{id}/status`) recalculates **PM2.5 Avoided (µg)** and **CO2 Saved (kg)**, while `😐` / `😷` wellness check-ins (`POST /api/v1/wellness/checkin`) adapt future recommendations.
 3. **Privacy-First GenAI Pipeline (`PromptSanitizer` + `GeminiGenAiService`):**
    - Strips PII (names, emails, phones, raw coordinates) before calling **Gemini (`gemini-2.5-flash`)** with structured JSON output (`responseMimeType: "application/json"`).
-   - If `GEMINI_API_KEY` is absent or rate-limited, seamlessly falls back to `IndianSmogRuleEngine` (bilingual English + Hindi remedies: wet-mopping, damp-cloth door draft-stoppers, kitchen exhaust during tadka, steam/saline rinse, N95 fit checks, AC Metro switches).
+   - If `GEMINI_API_KEY` is absent or rate-limited, seamlessly falls back to `IndianSmogRuleEngine` + frontend `i18n.ts` covering **6 Indian languages (`English`, `Hindi`, `Kannada`, `Tamil`, `Marathi`, `Bengali`)** with practical remedies (wet-mopping, damp-cloth door draft-stoppers, kitchen exhaust during tadka, steam/saline rinse, N95 fit checks, AC Metro switches).
 4. **Live Weather, Location Search & 7-Day/3-Day Forecasting (`LocationWeatherService`):**
    - Defaults to browser GPS (snapped to a ~300m DPDP grid) and supports global/Indian search via keyless **Open-Meteo Geocoding & Weather APIs** (cached 5 minutes in Caffeine) with seasonal Indian fallback.
-   - Computes a **7-Day History** breakdown and **3-Day Future Outlook** with proactive bilingual recommendations.
+   - Computes a **7-Day History** breakdown and **3-Day Future Outlook** with proactive multilingual recommendations.
 5. **Family Mode Per-Member State (`FamilyMemberController` + `V3__family_ui_state.sql`):**
-   - Households can add/remove members with AES-256-GCM encrypted health sensitivities; each member stores their own UI layout & state (`seniorMode`, `lang`, `activeTab`, `commuteKm`, `compactMap`, `preferredCity`) in PostgreSQL (`ui_preferences_json`) and `localStorage`.
+   - Households can add/remove members with AES-256-GCM encrypted health sensitivities; each member stores their own UI layout & state (`seniorMode`, `lang` across `en`/`hi`/`kn`/`ta`/`mr`/`bn`, `activeTab`, `commuteKm`, `compactMap`, `preferredCity`) in PostgreSQL (`ui_preferences_json`) and `localStorage`, plus Web Speech API voice readout (`*-IN`).
 
 ---
 
@@ -68,7 +68,7 @@ Spring Boot 3.4.2 (Java 21, 512 MB Container Optimized)
 | **Security** | **AES-256-GCM** field encryption (`AesGcmAttributeConverter`), PII-stripping `PromptSanitizer`, stateless **JWT** + BCrypt, `Content-Security-Policy` + `Permissions-Policy` headers, DOM-safe Leaflet popups (`textContent` preventing Stored XSS), per-IP Caffeine rate limiting (`429`), strict `401` post-deletion JWT rejection, and DPDP 1-click **Forget My Family Data**. |
 | **Efficiency** | Multi-stage Alpine `Dockerfile` tuned for 512 MB RAM (~63–71 MB idle JVM heap), Hikari pool capped at 5 connections, Caffeine 5-minute TTL caches eliminating Redis, indexed bounding-box Haversine queries eliminating PostGIS, and Google Maven Central CDN mirror for fast builds. |
 | **Testing** | **14/14 automated JUnit 5 tests** across `VayuKavachSecurityAndDomainTests` (5), `VayuKavachIntegrationTests` (4), and `VayuKavachPenetrationSecurityTests` (5: CSP headers, cross-household IDOR, forgotten-JWT `401`, XSS stripping, `429` brute-force throttling), plus `tsc && vite build`. |
-| **Accessibility** | 3-second glanceability Hero card, `44px–48px` touch targets, **Senior / Easy View** (`+25%` root font scaling + **GO / WAIT / AVOID** badges), **1-tap Hindi/English (`EN \| हिं`)**, **Web Speech API Read Aloud**, and per-member saved UI state. |
+| **Accessibility** | 3-second glanceability Hero card, `44px–48px` touch targets, **Senior / Easy View** (`+25%` root font scaling + **GO / WAIT / AVOID** badges), **6-Language Indian Localization (`English`, `हिन्दी`, `ಕನ್ನಡ`, `தமிழ்`, `मराठी`, `বাংলা`)**, **Web Speech API Read Aloud** (`en-IN`, `hi-IN`, `kn-IN`, `ta-IN`, `mr-IN`, `bn-IN`), and per-member saved UI state. |
 | **Problem Alignment** | Built specifically for Indian urban winter smog (CPCB NAQI, GRAP Stages I–IV, thermal inversion, tadka/wet-mopping/damp-cloth/AC Metro remedies, multi-generational family profiles, and zero-login demo mode). |
 
 ---
@@ -120,6 +120,6 @@ Open `http://localhost:8080`.
 
 1. **Zero-Login Demo & Weather:** Open the app to see your current GPS (or **Sharma Family, Delhi**) with the **Glossy Weather Header**, **3-Second CPCB Hero Verdict**, and **OpenStreetMap Safe Corridor Map**.
 2. **Search & Tabs:** Search any Indian locality (e.g., *Indiranagar*, *Dwarka*), then switch to **7-Day History & 3-Day Outlook** to inspect weekly trends and proactive future recommendations.
-3. **Family Mode:** Click **Dada Ji (72)** or **Add / Manage** to add a member and see per-member UI layout & state (`Senior View`, `हिं | EN`, active tab, commute distance) persist automatically.
+3. **Family Mode:** Click **Dada Ji (72)** or **Add / Manage** to add a member and see per-member UI layout & state (`Senior View`, `EN / हिन्दी / ಕನ್ನಡ / தமிழ் / मराठी / বাংলা`, active tab, commute distance) persist automatically, with native **Read Aloud** voice output in the chosen regional language.
 4. **Live SSE Simulator:** Click **Simulate Moving into Smog Hotspot** or **Simulate 7 PM Inversion Spike** in the bottom pill to trigger real-time SSE alerts and recalculated action cards.
 5. **DPDP Privacy Vault:** Click **DPDP Vault** to inspect the PII-stripped JSON sent to Gemini, export household JSON, or test **Forget My Family Data** (with 1-click **Restore Sharma Demo Family**).

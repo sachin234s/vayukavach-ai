@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Trash2, UserPlus, Users, X } from 'lucide-react';
 import { api } from '../api';
-import { FamilyMember, MemberUiPreferences } from '../types';
+import { SUPPORTED_LANGUAGES } from '../i18n';
+import { FamilyMember, Language, MemberUiPreferences } from '../types';
 
 interface Props {
   open: boolean;
@@ -27,7 +28,7 @@ export const FamilyModeModal: React.FC<Props> = ({
   const [personaType, setPersonaType] = useState<'KID' | 'ADULT' | 'SENIOR'>('ADULT');
   const [healthConditions, setHealthConditions] = useState('');
   const [seniorMode, setSeniorMode] = useState(false);
-  const [lang, setLang] = useState<'en' | 'hi'>('en');
+  const [lang, setLang] = useState<Language>('en');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -218,11 +219,14 @@ export const FamilyModeModal: React.FC<Props> = ({
               Preferred Language:
               <select
                 value={lang}
-                onChange={(e) => setLang(e.target.value as 'en' | 'hi')}
+                onChange={(e) => setLang(e.target.value as Language)}
                 className="px-2.5 py-1 rounded-xl bg-slate-900 border border-white/10"
               >
-                <option value="en">English</option>
-                <option value="hi">Hindi (हिन्दी)</option>
+                {SUPPORTED_LANGUAGES.map((opt) => (
+                  <option key={opt.code} value={opt.code}>
+                    {opt.nativeName} ({opt.shortLabel})
+                  </option>
+                ))}
               </select>
             </label>
           </div>

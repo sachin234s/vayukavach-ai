@@ -35,6 +35,16 @@ import { FamilyModeModal } from './components/FamilyModeModal';
 import { LeafletMap } from './components/LeafletMap';
 import { PrivacyVaultModal } from './components/PrivacyVaultModal';
 import {
+  SUPPORTED_LANGUAGES,
+  getSpeechLang,
+  getUiText,
+  translateAction,
+  translateAlert,
+  translateCpcb,
+  translateOutlook,
+  translateWeatherCondition
+} from './i18n';
+import {
   DashboardData,
   DashboardTab,
   FamilyMember,
@@ -262,8 +272,9 @@ export function App() {
       // fallback to server prefs
     }
 
+    const validLang = SUPPORTED_LANGUAGES.some((l) => l.code === prefs.lang) ? prefs.lang : 'en';
     setSeniorMode(Boolean(prefs.seniorMode));
-    setLang(prefs.lang === 'hi' ? 'hi' : 'en');
+    setLang(validLang);
     setActiveTab(prefs.activeTab === 'history' ? 'history' : 'live');
     setCommuteKm(typeof prefs.commuteKm === 'number' ? prefs.commuteKm : 10);
     setCompactMap(Boolean(prefs.compactMap));
@@ -280,7 +291,7 @@ export function App() {
     }
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = lang === 'hi' ? 'hi-IN' : 'en-IN';
+    utter.lang = getSpeechLang(lang);
     utter.rate = seniorMode ? 0.88 : 1.0;
     window.speechSynthesis.speak(utter);
   };
@@ -432,7 +443,8 @@ export function App() {
     );
   }
 
-  const isHi = lang === 'hi';
+  const ui = getUiText(lang);
+  const cpcb = translateCpcb(data.status, lang);
   const isLoggedIn = Boolean(getAuthToken());
   const scooterPm25Ug = Math.round(commuteKm * 7.8 * (data.status.aqi / 250));
   const metroPm25Ug = Math.round(scooterPm25Ug * 0.22);
@@ -459,7 +471,7 @@ export function App() {
                   {Math.round(data.weather.temperatureC)}°C
                 </span>
                 <span className="text-sm font-semibold text-sky-200">
-                  {isHi ? data.weather.conditionHi : data.weather.conditionEn}
+                  {translateWeatherCondition(data.weather.conditionEn, data.weather.conditionHi, lang)}
                 </span>
                 <span className="text-xs text-slate-300 hidden sm:inline">
                   • Feels like {Math.round(data.weather.feelsLikeC)}°C
@@ -549,7 +561,7 @@ export function App() {
                       setSearchQuery(e.target.value);
                       setSearchOpen(true);
                     }}
-                    placeholder={isHi ? 'कोई भी शहर या इलाका खोजें...' : 'Search city or area (e.g. Dwarka, Indiranagar)...'}
+                    placeholder={ui.searchPlaceholder}
                     className="w-full bg-transparent text-xs sm:text-sm text-white placeholder:text-slate-400 focus:outline-none"
                   />
                   <button
@@ -629,19 +641,25 @@ export function App() {
                 }`}
               >
                 <Eye className="w-4 h-4" />
-                {seniorMode ? 'Easy View ON' : 'Senior View'}
+                {seniorMode ? ui.easyViewOn : ui.seniorView}
               </button>
 
-              <button
-                onClick={() => {
-                  const next: Language = lang === 'en' ? 'hi' : 'en';
+              <select
+                aria-label="Select Language"
+                value={lang}
+                onChange={(e) => {
+                  const next = e.target.value as Language;
                   setLang(next);
                   persistMemberState(activeMemberId, { lang: next });
                 }}
-                className="min-h-[44px] px-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold"
+                className="min-h-[44px] px-3 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-white/15 text-xs font-bold text-white"
               >
-                {lang === 'en' ? 'EN | हिं' : 'हिं | EN'}
-              </button>
+                {SUPPORTED_LANGUAGES.map((opt) => (
+                  <option key={opt.code} value={opt.code}>
+                    {opt.shortLabel} • {opt.nativeName}
+                  </option>
+                ))}
+              </select>
 
               <button
                 onClick={() => setPrivacyOpen(true)}
@@ -689,7 +707,7 @@ export function App() {
                     : 'bg-white/5 text-slate-300 hover:bg-white/10'
                 }`}
               >
-                {isHi ? 'पूरा परिवार' : 'All Family'}
+                {ui.allFamily}
               </button>
 
               {data.members.map((m) => (
@@ -714,7 +732,7 @@ export function App() {
                 className="min-h-[38px] px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center gap-1"
               >
                 <UserPlus className="w-3.5 h-3.5" />
-                Add / Manage
+                {ui.addManage}
               </button>
             </div>
 
@@ -730,7 +748,7 @@ export function App() {
                 }`}
               >
                 <Wind className="w-3.5 h-3.5" />
-                {isHi ? 'लाइव सुरक्षा' : 'Live Air Shield'}
+                {ui.liveShieldTab}
               </button>
               <button
                 onClick={() => {
@@ -742,7 +760,7 @@ export function App() {
                 }`}
               >
                 <History className="w-3.5 h-3.5" />
-                {isHi ? '7-दिन इतिहास व 3-दिन सुझाव' : '7-Day History & 3-Day Outlook'}
+                {ui.historyTab}
               </button>
             </div>
           </div>
@@ -771,27 +789,28 @@ export function App() {
         )}
 
         {/* Real-time SSE Interception / Inversion Alert Banner */}
-        {liveAlert && (
-          <div className="rounded-2xl p-4 bg-gradient-to-r from-rose-600/30 via-orange-600/25 to-amber-500/20 border border-rose-400/40 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <AlertTriangle className="w-6 h-6 text-amber-300 shrink-0 mt-0.5" />
-              <div>
-                <div className="font-bold text-sm text-white">
-                  {isHi ? liveAlert.titleHi : liveAlert.titleEn} • {liveAlert.grapStage.replace('_', ' ')}
+        {liveAlert && (() => {
+          const alertText = translateAlert(liveAlert, lang);
+          return (
+            <div className="rounded-2xl p-4 bg-gradient-to-r from-rose-600/30 via-orange-600/25 to-amber-500/20 border border-rose-400/40 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <AlertTriangle className="w-6 h-6 text-amber-300 shrink-0 mt-0.5" />
+                <div>
+                  <div className="font-bold text-sm text-white">
+                    {alertText.title} • {liveAlert.grapStage.replace('_', ' ')}
+                  </div>
+                  <p className="text-xs text-slate-200 mt-0.5">{alertText.msg}</p>
                 </div>
-                <p className="text-xs text-slate-200 mt-0.5">
-                  {isHi ? liveAlert.messageHi : liveAlert.messageEn}
-                </p>
               </div>
+              <button
+                onClick={() => setLiveAlert(null)}
+                className="min-h-[40px] px-3 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold"
+              >
+                Dismiss
+              </button>
             </div>
-            <button
-              onClick={() => setLiveAlert(null)}
-              className="min-h-[40px] px-3 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold"
-            >
-              Dismiss
-            </button>
-          </div>
-        )}
+          );
+        })()}
 
         {/* ==================== TAB VIEW: LIVE SHIELD vs 7-DAY HISTORY & 3-DAY OUTLOOK ==================== */}
         {activeTab === 'history' ? (
@@ -802,7 +821,7 @@ export function App() {
                 <div>
                   <h2 className="text-base font-bold text-white flex items-center gap-2">
                     <History className="w-5 h-5 text-sky-400" />
-                    {isHi ? 'पिछले 7 दिनों का AQI और मौसम इतिहास' : 'Last 7 Days AQI, Weather & Exposure History'}
+                    {ui.historyTitle}
                   </h2>
                   <p className="text-xs text-slate-400">
                     {data.resolvedLocationLabel} • CPCB NAQI daily average vs peak
@@ -873,7 +892,7 @@ export function App() {
               <div>
                 <h2 className="text-base font-bold text-white flex items-center gap-2">
                   <CalendarDays className="w-5 h-5 text-emerald-400" />
-                  {isHi ? 'अगले 3 दिनों का पूर्वानुमान व सुझाव' : 'Next 3 Days Outlook & Future Recommendations'}
+                  {ui.outlookTitle}
                 </h2>
                 <p className="text-xs text-slate-400">
                   Proactive smog &amp; thermal inversion advisories tailored for {activeMember ? activeMember.displayName : data.familyName}
@@ -882,8 +901,9 @@ export function App() {
 
               <div className="space-y-3.5">
                 {data.futureOutlook3d.map((day) => {
-                  const rec = isHi ? day.recommendationHi : day.recommendationEn;
-                  const weatherSummary = isHi ? day.weatherSummaryHi : day.weatherSummaryEn;
+                  const outlook = translateOutlook(day, lang);
+                  const rec = outlook.rec;
+                  const weatherSummary = outlook.weather;
                   return (
                     <div
                       key={day.dateLabel}
@@ -924,7 +944,7 @@ export function App() {
                           className="min-h-[36px] px-3 rounded-xl bg-white/5 hover:bg-white/15 text-xs font-semibold flex items-center gap-1 text-sky-300"
                         >
                           <Volume2 className="w-3.5 h-3.5" />
-                          {isHi ? 'सुनें' : 'Listen'}
+                          {ui.listenBtn}
                         </button>
                       </div>
                     </div>
@@ -963,7 +983,7 @@ export function App() {
                           className="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wide"
                           style={{ backgroundColor: data.status.colorHex, color: data.status.textColorHex }}
                         >
-                          {isHi ? data.status.categoryHi : data.status.category}
+                          {cpcb.category}
                         </span>
                         {data.status.grapStage !== 'NORMAL' && (
                           <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30">
@@ -973,12 +993,12 @@ export function App() {
                       </div>
 
                       <p className="text-sm sm:text-base font-semibold text-white leading-snug max-w-md">
-                        {isHi ? data.status.safetyVerdictHi : data.status.safetyVerdictEn}
+                        {cpcb.verdict}
                       </p>
 
                       <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
                         <Clock className="w-4 h-4 shrink-0" />
-                        {isHi ? data.status.safeOutdoorWindowHi : data.status.safeOutdoorWindowEn}
+                        {cpcb.window}
                       </div>
                     </div>
                   </div>
@@ -1005,7 +1025,7 @@ export function App() {
                     ))}
                   </div>
                   <span className="text-xs text-amber-200/90">
-                    {isHi ? data.status.grapAdvisoryHi : data.status.grapAdvisoryEn}
+                    {cpcb.grap}
                   </span>
                 </div>
               </div>
@@ -1014,13 +1034,7 @@ export function App() {
               <div className="glass-card rounded-3xl p-5">
                 <div className="flex items-center justify-between mb-3">
                   <h2 className="text-sm font-bold text-slate-200">
-                    {seniorMode
-                      ? isHi
-                        ? 'अगले 12 घंटे: जाएं / रुकें / बचें'
-                        : 'Next 12 Hours: GO / WAIT / AVOID'
-                      : isHi
-                        ? '12 घंटे का स्मॉग पूर्वानुमान'
-                        : '12-Hour Thermal Inversion & Safe-Hour Band'}
+                    {seniorMode ? ui.forecastSeniorTitle : ui.forecast12hTitle}
                   </h2>
                   <span className="text-xs text-slate-400">IST</span>
                 </div>
@@ -1070,7 +1084,7 @@ export function App() {
                   <div>
                     <h2 className="text-sm font-bold text-white flex items-center gap-2">
                       <MapPin className="w-4 h-4 text-emerald-400" />
-                      {isHi ? 'सुरक्षित मार्ग और सामुदायिक स्मॉग पिन' : 'Safe Corridor & Community Hazard Map'}
+                      {ui.mapTitle}
                     </h2>
                     <p className="text-xs text-slate-400">
                       {data.resolvedLocationLabel} • Indexed Haversine hotspot detection
@@ -1082,7 +1096,7 @@ export function App() {
                     className="min-h-[44px] px-3.5 rounded-2xl bg-orange-500/20 hover:bg-orange-500/30 border border-orange-400/30 text-orange-200 text-xs font-bold flex items-center gap-1.5"
                   >
                     <Flame className="w-4 h-4" />
-                    1-Tap Pin Smoke Hazard
+                    {ui.pinHazardBtn}
                   </button>
                 </div>
 
@@ -1175,7 +1189,7 @@ export function App() {
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-5 h-5 text-sky-400" />
                     <h2 className="text-base font-bold">
-                      {isHi ? 'आज के 3 प्रमुख बचाव कदम' : 'Top 3 Smart Actions'}
+                      {ui.top3Actions}
                     </h2>
                   </div>
                   <div className="flex items-center gap-2">
@@ -1204,7 +1218,7 @@ export function App() {
                 <div className="grid grid-cols-2 gap-3">
                   <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25">
                     <div className="text-xs text-emerald-300 font-medium">
-                      {isHi ? 'PM2.5 बचाव' : 'PM2.5 Exposure Saved'}
+                      {ui.pm25Saved}
                     </div>
                     <div className="text-2xl font-extrabold text-white mt-0.5">
                       {data.pm25SavedTotalUg} <span className="text-xs font-semibold text-emerald-300">µg</span>
@@ -1212,7 +1226,7 @@ export function App() {
                   </div>
                   <div className="p-3.5 rounded-2xl bg-sky-500/10 border border-sky-500/25">
                     <div className="text-xs text-sky-300 font-medium">
-                      {isHi ? 'CO2 बचत' : 'CO2 Emissions Saved'}
+                      {ui.co2Saved}
                     </div>
                     <div className="text-2xl font-extrabold text-white mt-0.5">
                       {(data.co2SavedTotalG / 1000).toFixed(2)}{' '}
@@ -1224,8 +1238,9 @@ export function App() {
                 <div className="space-y-3">
                   {data.actions.map((action) => {
                     const done = action.status === 'COMPLETED';
-                    const title = isHi ? action.titleHi : action.titleEn;
-                    const desc = isHi ? action.descriptionHi : action.descriptionEn;
+                    const localized = translateAction(action, lang);
+                    const title = localized.title;
+                    const desc = localized.desc;
                     return (
                       <div
                         key={action.id}
@@ -1262,7 +1277,7 @@ export function App() {
                               }`}
                             >
                               <Check className="w-4 h-4" />
-                              {done ? 'Done ✓' : isHi ? 'किया ✓' : 'Done ✓'}
+                              {ui.doneBtn}
                             </button>
 
                             <button
@@ -1271,7 +1286,7 @@ export function App() {
                               className="min-h-[40px] px-3 rounded-xl bg-white/5 hover:bg-white/15 text-xs font-semibold flex items-center justify-center gap-1 text-slate-300"
                             >
                               <Volume2 className="w-4 h-4 text-sky-300" />
-                              {isHi ? 'सुनें' : 'Listen'}
+                              {ui.listenBtn}
                             </button>
                           </div>
                         </div>
@@ -1284,7 +1299,7 @@ export function App() {
               <div className="glass-card rounded-3xl p-5 space-y-3">
                 <div className="flex items-center justify-between">
                   <h2 className="text-sm font-bold">
-                    {isHi ? 'परिवार का दैनिक स्वास्थ्य हाल' : 'Quick Family Wellness Check-In'}
+                    {ui.wellnessTitle}
                   </h2>
                   {data.recentCheckins[0] && (
                     <span className="text-xs text-slate-400">
@@ -1296,9 +1311,9 @@ export function App() {
                 <div className="grid grid-cols-3 gap-2.5">
                   {(
                     [
-                      { mood: 'FRESH', emoji: '😊', label: isHi ? 'ताज़ा' : 'Fresh' },
-                      { mood: 'MILD_IRRITATION', emoji: '😐', label: isHi ? 'हल्की खराश' : 'Mild Irritation' },
-                      { mood: 'BREATHLESS', emoji: '😷', label: isHi ? 'सांस में भारीपन' : 'Breathless' }
+                      { mood: 'FRESH', emoji: '😊', label: ui.fresh },
+                      { mood: 'MILD_IRRITATION', emoji: '😐', label: ui.mildIrritation },
+                      { mood: 'BREATHLESS', emoji: '😷', label: ui.breathless }
                     ] as const
                   ).map((item) => (
                     <button
@@ -1335,7 +1350,7 @@ export function App() {
             className="min-h-[44px] px-4 rounded-full bg-rose-500 hover:bg-rose-400 text-white text-xs font-bold flex items-center gap-1.5 transition"
           >
             <Navigation className="w-3.5 h-3.5" />
-            Simulate Moving into Smog Hotspot
+            {ui.simMoveBtn}
           </button>
           <button
             disabled={busyAction}
@@ -1343,7 +1358,7 @@ export function App() {
             className="min-h-[44px] px-4 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold flex items-center gap-1.5 transition"
           >
             <AlertTriangle className="w-3.5 h-3.5" />
-            Simulate 7 PM Inversion Spike
+            {ui.simInversionBtn}
           </button>
           {(simulatingMove || inversionSpike) && (
             <button

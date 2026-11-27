@@ -101,22 +101,25 @@ class VayuKavachIntegrationTests {
 
         long memberId = objectMapper.readTree(createRes.getResponse().getContentAsString()).path("id").asLong();
 
-        String prefUpdate = """
-                {
-                  "seniorMode": true,
-                  "lang": "hi",
-                  "activeTab": "history",
-                  "commuteKm": 4,
-                  "compactMap": true,
-                  "preferredCity": "BENGALURU"
-                }
-                """;
-        mockMvc.perform(patch("/api/v1/members/{id}/preferences", memberId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(prefUpdate))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.uiPreferences.activeTab").value("history"))
-                .andExpect(jsonPath("$.uiPreferences.preferredCity").value("BENGALURU"));
+        for (String langCode : java.util.List.of("hi", "kn", "ta", "mr", "bn", "en")) {
+            String prefUpdate = """
+                    {
+                      "seniorMode": true,
+                      "lang": "%s",
+                      "activeTab": "history",
+                      "commuteKm": 4,
+                      "compactMap": true,
+                      "preferredCity": "BENGALURU"
+                    }
+                    """.formatted(langCode);
+            mockMvc.perform(patch("/api/v1/members/{id}/preferences", memberId)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(prefUpdate))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.uiPreferences.activeTab").value("history"))
+                    .andExpect(jsonPath("$.uiPreferences.lang").value(langCode))
+                    .andExpect(jsonPath("$.uiPreferences.preferredCity").value("BENGALURU"));
+        }
 
         mockMvc.perform(delete("/api/v1/members/{id}", memberId))
                 .andExpect(status().isOk())

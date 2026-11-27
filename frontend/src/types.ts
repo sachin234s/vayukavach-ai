@@ -1,5 +1,5 @@
 export type PersonaType = 'ALL' | 'KID' | 'ADULT' | 'SENIOR';
-export type Language = 'en' | 'hi';
+export type Language = 'en' | 'hi' | 'kn' | 'ta' | 'mr' | 'bn';
 export type DashboardTab = 'live' | 'history';
 
 export interface CpcbStatus {
