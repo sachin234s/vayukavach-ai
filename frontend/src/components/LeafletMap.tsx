@@ -1,0 +1,166 @@
+import React, { useEffect, useRef } from 'react';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import { Hotspot, RouteSegment } from '../types';
+
+interface Props {
+  activeLat: number;
+  activeLon: number;
+  hotspots: Hotspot[];
+  routes: RouteSegment[];
+  simulatingMove: boolean;
+  compact?: boolean;
+  onPinHazard: (lat: number, lon: number) => void;
+}
+
+function aqiColor(aqi: number): string {
+  if (aqi <= 50) return '#15803D';
+  if (aqi <= 100) return '#65A30D';
+  if (aqi <= 200) return '#D97706';
+  if (aqi <= 300) return '#EA580C';
+  if (aqi <= 400) return '#DC2626';
+  return '#881337';
+}
+
+export const LeafletMap: React.FC<Props> = ({
+  activeLat,
+  activeLon,
+  hotspots,
+  routes,
+  simulatingMove,
+  compact = false,
+  onPinHazard
+}) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const layerGroupRef = useRef<L.LayerGroup | null>(null);
+  const pinCallbackRef = useRef(onPinHazard);
+  pinCallbackRef.current = onPinHazard;
+
+  useEffect(() => {
+    if (!containerRef.current || mapRef.current) return;
+
+    const map = L.map(containerRef.current, {
+      center: [activeLat || 28.6469, activeLon || 77.3164],
+      zoom: 13,
+      zoomControl: false,
+      attributionControl: false
+    });
+
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      maxZoom: 18
+    }).addTo(map);
+
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+    map.on('click', (e: L.LeafletMouseEvent) => {
+      pinCallbackRef.current(e.latlng.lat, e.latlng.lng);
+    });
+
+    const layerGroup = L.layerGroup().addTo(map);
+    mapRef.current = map;
+    layerGroupRef.current = layerGroup;
+
+    return () => {
+      map.remove();
+      mapRef.current = null;
+      layerGroupRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const group = layerGroupRef.current;
+    if (!map || !group) return;
+
+    group.clearLayers();
+
+    if (activeLat && activeLon) {
+      map.setView([activeLat, activeLon], 13, { animate: true });
+      L.circleMarker([activeLat, activeLon], {
+        radius: 8,
+        color: '#38BDF8',
+        weight: 3,
+        fillColor: '#0284C7',
+        fillOpacity: 0.95
+      })
+        .bindTooltip('Your Active 300m Grid', { direction: 'top' })
+        .addTo(group);
+    } else if (hotspots.length > 0) {
+      map.setView([hotspots[0].lat, hotspots[0].lon], 13, { animate: true });
+    }
+
+    routes.forEach((route) => {
+      if (route.coordinates.length < 2) return;
+      const isSafe = route.type === 'SAFE';
+      L.polyline(route.coordinates, {
+        color: isSafe ? '#10B981' : '#EF4444',
+        weight: isSafe ? 5 : 4,
+        dashArray: isSafe ? undefined : '8, 8',
+        opacity: 0.9
+      })
+        .bindTooltip(`${route.label} (AQI ${route.estimatedAqi})`, { sticky: true })
+        .addTo(group);
+    });
+
+    hotspots.forEach((h) => {
+      const color = aqiColor(h.aqi);
+      L.circle([h.lat, h.lon], {
+        radius: h.isHazardPin ? 380 : 620,
+        color,
+        fillColor: color,
+        fillOpacity: h.isHazardPin ? 0.34 : 0.22,
+        weight: h.isHazardPin ? 2.5 : 1.5
+      }).addTo(group);
+
+      L.circleMarker([h.lat, h.lon], {
+        radius: h.isHazardPin ? 9 : 7,
+        color: '#FFFFFF',
+        weight: 2,
+        fillColor: color,
+        fillOpacity: 1
+      })
+        .bindPopup(
+          `<div style="font-family:sans-serif;color:#0f172a;min-width:170px">
+            <strong>${h.stationName}</strong><br/>
+            <span style="color:${color};font-weight:700">CPCB AQI: ${h.aqi}</span> • PM2.5: ${Math.round(h.pm25)} µg/m³<br/>
+            <small>${h.dominantTrigger}</small><br/>
+            <small style="color:#475569">Grid: ${h.gridId}${h.isHazardPin ? ' • Expires in 4h' : ''}</small>
+          </div>`
+        )
+        .addTo(group);
+    });
+
+    if (simulatingMove && hotspots.length > 0) {
+      const target = hotspots[0];
+      L.circleMarker([target.lat - 0.004, target.lon - 0.003], {
+        radius: 9,
+        color: '#38BDF8',
+        weight: 3,
+        fillColor: '#0EA5E9',
+        fillOpacity: 0.95
+      })
+        .bindTooltip('Moving User (Ephemeral Vector — Rerouting)', { permanent: true, direction: 'top' })
+        .addTo(group);
+    }
+  }, [activeLat, activeLon, hotspots, routes, simulatingMove]);
+
+  return (
+    <div
+      className={`relative w-full ${compact ? 'h-48' : 'h-64 sm:h-72'} rounded-2xl overflow-hidden border border-white/10 transition-all`}
+    >
+      <div ref={containerRef} className="w-full h-full z-0" />
+      <div className="absolute top-3 left-3 z-[400] flex flex-wrap gap-2 pointer-events-none">
+        <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-950/85 text-emerald-300 border border-emerald-500/30">
+          — Green Corridor
+        </span>
+        <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-950/85 text-rose-300 border border-rose-500/30">
+          -- Polluted Hotspot
+        </span>
+      </div>
+      <div className="absolute bottom-3 left-3 z-[400] px-2.5 py-1 rounded-lg text-[11px] bg-slate-950/85 text-slate-300 border border-white/10 pointer-events-none">
+        Tap map to drop 4h Community Hazard Pin
+      </div>
+    </div>
+  );
+};

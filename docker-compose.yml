@@ -1,0 +1,43 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: vayukavach-postgres
+    environment:
+      POSTGRES_DB: vayukavach
+      POSTGRES_USER: ${DB_USERNAME:-vayukavach}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-vayukavach_secret}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-vayukavach} -d vayukavach"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: vayukavach-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: 8080
+      SPRING_PROFILES_ACTIVE: prod
+      DATABASE_URL: postgresql://${DB_USERNAME:-vayukavach}:${DB_PASSWORD:-vayukavach_secret}@postgres:5432/vayukavach
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:-VayuKavach-DPDP-AES256-Key-2026!}
+      JWT_SECRET: ${JWT_SECRET:-VayuKavach-JWT-Production-Secret-Key-Change-Me-2026!}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8080,http://localhost:5173}
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+volumes:
+  pgdata:

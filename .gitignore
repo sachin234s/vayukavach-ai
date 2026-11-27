@@ -1,0 +1,15 @@
+# Dependencies & Build Artifacts
+node_modules/
+frontend/node_modules/
+frontend/dist/
+backend/target/
+backend/src/main/resources/static/
+*.log
+.env
+.env.local
+
+# IDE & OS
+.DS_Store
+.idea/
+*.iml
+.vscode/

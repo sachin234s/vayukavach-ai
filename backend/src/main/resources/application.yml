@@ -1,0 +1,46 @@
+server:
+  port: ${PORT:8080}
+  compression:
+    enabled: true
+    mime-types: application/json,text/html,text/css,application/javascript,text/event-stream
+
+spring:
+  application:
+    name: vayukavach-ai
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc.time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  cache:
+    type: caffeine
+    caffeine:
+      spec: maximumSize=500,expireAfterWrite=5m
+  hikari:
+    maximum-pool-size: 5
+    minimum-idle: 1
+    idle-timeout: 30000
+    max-lifetime: 600000
+
+app:
+  security:
+    jwt-secret: ${JWT_SECRET:VayuKavach-JWT-Production-Secret-Key-Change-Me-2026!}
+    jwt-expiration-ms: 86400000
+    encryption-key: ${APP_ENCRYPTION_KEY:VayuKavach-DPDP-AES256-Key-2026!}
+    allowed-origins: ${ALLOWED_ORIGINS:http://localhost:5173,http://localhost:8080}
+  genai:
+    gemini-api-key: ${GEMINI_API_KEY:}
+    gemini-model: ${GEMINI_MODEL:gemini-2.5-flash}
+    rate-limit-per-minute: 20
+  aqi:
+    waqi-api-key: ${WAQI_API_KEY:}
+
+logging:
+  level:
+    root: INFO
+    com.vayukavach: INFO

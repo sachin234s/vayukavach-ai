@@ -1,0 +1,73 @@
+package com.vayukavach.controller;
+
+import com.vayukavach.domain.Household;
+import com.vayukavach.dto.ApiDtos.PrivacySettingsRequest;
+import com.vayukavach.security.PromptSanitizer;
+import com.vayukavach.service.DashboardService;
+import com.vayukavach.service.HouseholdContextService;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/v1/privacy")
+public class PrivacyController {
+
+    private final DashboardService dashboardService;
+    private final HouseholdContextService contextService;
+    private final PromptSanitizer promptSanitizer;
+
+    public PrivacyController(
+            DashboardService dashboardService,
+            HouseholdContextService contextService,
+            PromptSanitizer promptSanitizer) {
+        this.dashboardService = dashboardService;
+        this.contextService = contextService;
+        this.promptSanitizer = promptSanitizer;
+    }
+
+    @PatchMapping("/settings")
+    public Map<String, Object> updateSettings(@RequestBody PrivacySettingsRequest req) {
+        dashboardService.updatePrivacySettings(req.locationTrackingEnabled());
+        return Map.of(
+                "status", "UPDATED",
+                "locationTrackingEnabled", req.locationTrackingEnabled()
+        );
+    }
+
+    @GetMapping("/prompt-preview")
+    public Map<String, Object> promptPreview() {
+        Household h = contextService.resolveCurrentHousehold();
+        return promptSanitizer.getLatestSanitizedPayload(h.getId());
+    }
+
+    @GetMapping("/export")
+    public ResponseEntity<Map<String, Object>> exportData() {
+        Map<String, Object> payload = dashboardService.exportHouseholdData();
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=vayukavach-dpdp-export.json")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(payload);
+    }
+
+    @DeleteMapping("/forget")
+    public Map<String, Object> forgetFamilyData() {
+        dashboardService.forgetHouseholdData();
+        return Map.of(
+                "status", "FORGOTTEN",
+                "message", "All household profiles, health conditions, wellness check-ins, and telemetry logs have been permanently deleted under the DPDP Act."
+        );
+    }
+
+    @PostMapping("/restore-demo")
+    public Map<String, Object> restoreDemo() {
+        Household h = contextService.getOrCreateDemoHousehold();
+        return Map.of(
+                "status", "RESTORED",
+                "familyName", h.getFamilyName()
+        );
+    }
+}
