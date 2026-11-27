@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Download, Eye, Lock, RefreshCw, ShieldCheck, Trash2, X } from 'lucide-react';
 import { api } from '../api';
 
@@ -17,14 +17,12 @@ export const PrivacyVaultModal: React.FC<Props> = ({
   promptPreview,
   onPrivacyChanged
 }) => {
-  const [tracking, setTracking] = useState(locationTrackingEnabled);
+  const [trackingOverride, setTrackingOverride] = useState<boolean | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [forgotten, setForgotten] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    setTracking(locationTrackingEnabled);
-  }, [locationTrackingEnabled]);
+  const tracking = trackingOverride ?? locationTrackingEnabled;
 
   if (!open) return null;
 
@@ -33,7 +31,7 @@ export const PrivacyVaultModal: React.FC<Props> = ({
     try {
       const next = !tracking;
       await api.updatePrivacySettings(next);
-      setTracking(next);
+      setTrackingOverride(next);
       setStatusMessage(
         next
           ? '300m Grid Telemetry enabled (raw GPS remains ephemeral in RAM only).'

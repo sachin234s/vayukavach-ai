@@ -3,7 +3,7 @@ package com.vayukavach.controller;
 import com.vayukavach.dto.ApiDtos.CreateMemberRequest;
 import com.vayukavach.dto.ApiDtos.FamilyMemberDto;
 import com.vayukavach.dto.ApiDtos.MemberUiPreferencesDto;
-import com.vayukavach.service.DashboardService;
+import com.vayukavach.service.FamilyMemberService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,32 +16,32 @@ import java.util.Map;
 @RequestMapping("/api/v1/members")
 public class FamilyMemberController {
 
-    private final DashboardService dashboardService;
+    private final FamilyMemberService familyMemberService;
 
-    public FamilyMemberController(DashboardService dashboardService) {
-        this.dashboardService = dashboardService;
+    public FamilyMemberController(FamilyMemberService familyMemberService) {
+        this.familyMemberService = familyMemberService;
     }
 
     @GetMapping
     public List<FamilyMemberDto> listMembers() {
-        return dashboardService.getFamilyMembers();
+        return familyMemberService.getFamilyMembers();
     }
 
     @PostMapping
     public ResponseEntity<FamilyMemberDto> addMember(@Valid @RequestBody CreateMemberRequest req) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(dashboardService.createFamilyMember(req));
+        return ResponseEntity.status(HttpStatus.CREATED).body(familyMemberService.createFamilyMember(req));
     }
 
     @PatchMapping("/{id}/preferences")
     public FamilyMemberDto updatePreferences(
             @PathVariable Long id,
             @RequestBody MemberUiPreferencesDto preferences) {
-        return dashboardService.updateMemberPreferences(id, preferences);
+        return familyMemberService.updateMemberPreferences(id, preferences);
     }
 
     @DeleteMapping("/{id}")
     public Map<String, Object> removeMember(@PathVariable Long id) {
-        dashboardService.deleteFamilyMember(id);
+        familyMemberService.deleteFamilyMember(id);
         return Map.of("status", "DELETED", "memberId", id);
     }
 }

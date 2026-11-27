@@ -5,7 +5,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vayukavach.config.CacheConfig;
 import com.vayukavach.domain.FamilyMember;
 import com.vayukavach.domain.WellnessCheckin;
-import com.vayukavach.dto.ApiDtos.*;
+import com.vayukavach.dto.ApiDtos.CpcbStatusDto;
+import com.vayukavach.dto.ApiDtos.DailyHistoryPointDto;
+import com.vayukavach.dto.ApiDtos.FutureOutlookDto;
+import com.vayukavach.dto.ApiDtos.LocationSearchResultDto;
+import com.vayukavach.dto.ApiDtos.WeatherDto;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -15,7 +21,10 @@ import org.springframework.web.client.RestClient;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
 
 /**
  * Free, keyless location search, real-time weather (Open-Meteo with deterministic fallback),
@@ -24,9 +33,12 @@ import java.util.*;
 @Service
 public class LocationWeatherService {
 
+    private static final Logger log = LoggerFactory.getLogger(LocationWeatherService.class);
     private static final ZoneId IST = ZoneId.of("Asia/Kolkata");
     private static final DateTimeFormatter SHORT_DATE = DateTimeFormatter.ofPattern("dd MMM");
     private static final DateTimeFormatter DAY_NAME = DateTimeFormatter.ofPattern("EEE");
+
+    private record WmoCondition(String en, String hi, String iconKey) {}
 
     private final RestClient weatherClient;
     private final RestClient geocodeClient;
@@ -75,6 +87,9 @@ public class LocationWeatherService {
                 .build();
     }
 
+    /**
+     * Resolves the closest Indian city preset for arbitrary coordinates using Haversine distance.
+     */
     public String inferNearestCityKey(double lat, double lon) {
         return CURATED_INDIAN_LOCATIONS.stream()
                 .min(Comparator.comparingDouble(loc -> geoHashUtil.haversineKm(lat, lon, loc.lat(), loc.lon())))
@@ -82,6 +97,9 @@ public class LocationWeatherService {
                 .orElse("DELHI");
     }
 
+    /**
+     * Fetches live Open-Meteo current weather with Caffeine caching and seasonal fallback.
+     */
     public WeatherDto getCurrentWeather(String cityKey, double lat, double lon, int aqi) {
         String cacheKey = String.format(Locale.US, "%.2f_%.2f_%s", lat, lon, cityKey);
         Cache cache = cacheManager.getCache(CacheConfig.CACHE_WEATHER);
@@ -100,61 +118,9 @@ public class LocationWeatherService {
         return result;
     }
 
-    private WeatherDto tryFetchOpenMeteoWeather(double lat, double lon, int aqi) {
-        try {
-            String json = weatherClient.get()
-                    .uri("/v1/forecast?latitude={lat}&longitude={lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,wind_speed_10m,wind_direction_10m,weather_code&timezone=Asia%2FKolkata",
-                            lat, lon)
-                    .retrieve()
-                    .body(String.class);
-            JsonNode current = objectMapper.readTree(json).path("current");
-            if (current.isMissingNode()) return null;
-
-            double temp = current.path("temperature_2m").asDouble(22.0);
-            double feels = current.path("apparent_temperature").asDouble(temp);
-            int humidity = current.path("relative_humidity_2m").asInt(58);
-            double wind = current.path("wind_speed_10m").asDouble(6.5);
-            int windDeg = current.path("wind_direction_10m").asInt(290);
-            int wmo = current.path("weather_code").asInt(2);
-
-            String dir = compassDirection(windDeg);
-            String inversionRisk = (wind < 8.0 && aqi >= 200) ? "HIGH" : (wind < 13.0 ? "MODERATE" : "LOW");
-            double visibilityKm = aqi > 320 ? 1.4 : (aqi > 200 ? 3.2 : 7.5);
-
-            String condEn = wmoToConditionEn(wmo, aqi);
-            String condHi = wmoToConditionHi(wmo, aqi);
-            String iconKey = aqi > 250 ? "haze" : (wmo >= 45 && wmo <= 48 ? "fog" : (wmo <= 1 ? "sun" : "cloud"));
-
-            return new WeatherDto(
-                    Math.round(temp * 10.0) / 10.0,
-                    Math.round(feels * 10.0) / 10.0,
-                    humidity,
-                    Math.round(wind * 10.0) / 10.0,
-                    dir,
-                    condEn,
-                    condHi,
-                    iconKey,
-                    inversionRisk,
-                    visibilityKm,
-                    "06:51 AM",
-                    "05:27 PM",
-                    "OPEN_METEO_LIVE"
-            );
-        } catch (Exception ignored) {
-            return null;
-        }
-    }
-
-    private WeatherDto buildSeasonalFallbackWeather(String cityKey, int aqi) {
-        return switch (cityKey == null ? "DELHI" : cityKey.toUpperCase()) {
-            case "BENGALURU" -> new WeatherDto(23.4, 23.1, 61, 11.8, "ESE", "Pleasant Breeze", "सुहावनी हवा", "cloud", "LOW", 8.2, "06:24 AM", "05:51 PM", "INDIAN_SEASONAL_SIMULATOR");
-            case "MUMBAI" -> new WeatherDto(29.8, 32.4, 72, 13.5, "WNW", "Coastal Haze", "तटीय धुंध", "haze", "MODERATE", 4.6, "06:52 AM", "06:01 PM", "INDIAN_SEASONAL_SIMULATOR");
-            case "KOLKATA" -> new WeatherDto(24.6, 25.5, 76, 5.8, "N", "Evening Mist & Smog", "शाम की धुंध और स्मॉग", "fog", "HIGH", 2.4, "05:56 AM", "04:51 PM", "INDIAN_SEASONAL_SIMULATOR");
-            case "PUNE" -> new WeatherDto(24.1, 23.8, 54, 10.4, "W", "Crisp Winter Sun", "हल्की सर्द धूप", "sun", "LOW", 7.8, "06:48 AM", "05:57 PM", "INDIAN_SEASONAL_SIMULATOR");
-            default -> new WeatherDto(17.8, 17.2, 68, 4.6, "NW", aqi > 300 ? "Dense Winter Smog" : "Thermal Haze", aqi > 300 ? "घना सर्दी का स्मॉग" : "सर्द धुंध", "haze", "HIGH", aqi > 300 ? 1.5 : 3.4, "06:53 AM", "05:25 PM", "INDIAN_SEASONAL_SIMULATOR");
-        };
-    }
-
+    /**
+     * Searches curated Indian localities first and supplements results from Open-Meteo geocoding.
+     */
     public List<LocationSearchResultDto> searchLocations(String query) {
         String q = query == null ? "" : query.trim();
         if (q.isBlank()) {
@@ -169,43 +135,13 @@ public class LocationWeatherService {
                 results.add(loc);
             }
         }
-
-        // Supplement with Open-Meteo Geocoding API (keyless)
-        try {
-            String raw = geocodeClient.get()
-                    .uri("/v1/search?name={name}&count=5&language=en&format=json", q)
-                    .retrieve()
-                    .body(String.class);
-            JsonNode arr = objectMapper.readTree(raw).path("results");
-            if (arr.isArray()) {
-                for (JsonNode n : arr) {
-                    String name = n.path("name").asText();
-                    String admin1 = n.path("admin1").asText("");
-                    String country = n.path("country").asText("");
-                    double lat = n.path("latitude").asDouble();
-                    double lon = n.path("longitude").asDouble();
-                    String cityKey = inferNearestCityKey(lat, lon);
-                    String label = name + (admin1.isBlank() ? "" : ", " + admin1);
-                    boolean duplicate = results.stream().anyMatch(r -> geoHashUtil.haversineKm(r.lat(), r.lon(), lat, lon) < 3.0);
-                    if (!duplicate) {
-                        results.add(new LocationSearchResultDto(
-                                label,
-                                country.isBlank() ? "Live Geo Search" : country,
-                                cityKey,
-                                lat,
-                                lon,
-                                null
-                        ));
-                    }
-                }
-            }
-        } catch (Exception ignored) {
-            // Curated offline list still returned cleanly
-        }
-
+        appendOpenMeteoMatches(q, results);
         return results.stream().limit(8).toList();
     }
 
+    /**
+     * Builds the 7-day AQI/weather/exposure history series anchored in Asia/Kolkata IST.
+     */
     public List<DailyHistoryPointDto> build7DayHistory(
             String cityKey,
             int currentAqi,
@@ -225,7 +161,7 @@ public class LocationWeatherService {
                 "Current Urban Baseline"
         };
 
-        List<DailyHistoryPointDto> list = new ArrayList<>();
+        List<DailyHistoryPointDto> list = new ArrayList<>(7);
         for (int i = 0; i < 7; i++) {
             LocalDate d = today.minusDays(6 - i);
             int avgAqi = Math.max(35, Math.min(485, (int) Math.round(currentAqi * multipliers[i])));
@@ -233,7 +169,7 @@ public class LocationWeatherService {
             CpcbStatusDto st = cpcbCalculator.evaluateStatus(avgAqi, "ALL", false);
 
             double dailySaved = Math.round(((pm25SavedTotalUg / 7.0) * (0.75 + (i * 0.08))) * 10.0) / 10.0;
-            String mood = i == 6 && !recentCheckins.isEmpty()
+            String mood = (i == 6 && !recentCheckins.isEmpty())
                     ? recentCheckins.get(0).getMood()
                     : (avgAqi > 300 ? "MILD_IRRITATION" : "FRESH");
 
@@ -255,6 +191,9 @@ public class LocationWeatherService {
         return list;
     }
 
+    /**
+     * Generates a 3-day proactive outlook with persona-tailored English/Hindi advisories.
+     */
     public List<FutureOutlookDto> build3DayFutureOutlook(
             String cityKey,
             int currentAqi,
@@ -273,35 +212,15 @@ public class LocationWeatherService {
                 "Expected Boundary Layer Dispersion"
         };
 
-        List<FutureOutlookDto> outlook = new ArrayList<>();
+        List<FutureOutlookDto> outlook = new ArrayList<>(3);
         for (int i = 0; i < 3; i++) {
             LocalDate target = today.plusDays(i + 1);
             int projAqi = Math.max(40, Math.min(490, (int) Math.round(currentAqi * trendFactors[i])));
-            CpcbStatusDto st = cpcbCalculator.evaluateStatus(projAqi, hasSenior ? "SENIOR" : "ALL", i == 0 && projAqi > 350);
+            CpcbStatusDto st = cpcbCalculator.evaluateStatus(
+                    projAqi, hasSenior ? "SENIOR" : "ALL", i == 0 && projAqi > 350);
 
-            String weatherEn = i == 0
-                    ? String.format("%.0f°C • Calm %.0f km/h wind • High overnight fog/inversion", weather.temperatureC() - 1, Math.max(3.0, weather.windSpeedKmh() - 1.5))
-                    : String.format("%.0f°C • %.0f km/h breeze • Improved afternoon mixing", weather.temperatureC() + i, weather.windSpeedKmh() + (i * 2.5));
-            String weatherHi = i == 0
-                    ? String.format("%.0f°C • धीमी हवा (%.0f km/h) • सुबह धुंध और इन्वर्जन", weather.temperatureC() - 1, Math.max(3.0, weather.windSpeedKmh() - 1.5))
-                    : String.format("%.0f°C • तेज़ हवा (%.0f km/h) • दोपहर में हवा साफ़ होने की उम्मीद", weather.temperatureC() + i, weather.windSpeedKmh() + (i * 2.5));
-
-            String recEn;
-            String recHi;
-            if (projAqi >= 301) {
-                recEn = (hasSenior ? "Keep Seniors indoors until 12 PM; " : "")
-                        + "prepare damp door draft-stoppers tonight, run kitchen exhaust during tadka, and switch morning commute to AC Metro.";
-                recHi = (hasSenior ? "बुजुर्गों को दोपहर 12 बजे तक अंदर रखें; " : "")
-                        + "आज रात दरवाज़ों पर गीला कपड़ा लगाएं, तड़के में एग्जॉस्ट चलाएं और सुबह मेट्रो से यात्रा करें।";
-            } else if (projAqi >= 201) {
-                recEn = (hasKid ? "Pack N95 mask in school bag; " : "")
-                        + "schedule outdoor errands between 1:00–3:30 PM and wet-mop floors instead of dry sweeping.";
-                recHi = (hasKid ? "बच्चों के स्कूल बैग में एन95 मास्क रखें; " : "")
-                        + "बाहर के काम दोपहर 1:00–3:30 के बीच करें और झाड़ू के बजाय गीला पोंछा लगाएं।";
-            } else {
-                recEn = "Favorable dispersion window! Air out rooms between 12–4 PM and enjoy safe outdoor walks.";
-                recHi = "हवा में सुधार! दोपहर 12 से 4 बजे के बीच खिड़कियां खोलें और सुरक्षित टहलें।";
-            }
+            String[] weatherText = formatOutlookWeather(weather, i);
+            String[] recText = formatOutlookRecommendation(projAqi, hasSenior, hasKid);
 
             outlook.add(new FutureOutlookDto(
                     dayNames[i],
@@ -311,10 +230,10 @@ public class LocationWeatherService {
                     st.categoryHi(),
                     st.colorHex(),
                     st.trafficLight(),
-                    weatherEn,
-                    weatherHi,
-                    recEn,
-                    recHi,
+                    weatherText[0],
+                    weatherText[1],
+                    recText[0],
+                    recText[1],
                     triggers[i],
                     86 - (i * 6)
             ));
@@ -322,28 +241,142 @@ public class LocationWeatherService {
         return outlook;
     }
 
+    private WeatherDto tryFetchOpenMeteoWeather(double lat, double lon, int aqi) {
+        try {
+            String json = weatherClient.get()
+                    .uri("/v1/forecast?latitude={lat}&longitude={lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,wind_speed_10m,wind_direction_10m,weather_code&timezone=Asia%2FKolkata",
+                            lat, lon)
+                    .retrieve()
+                    .body(String.class);
+            JsonNode current = objectMapper.readTree(json).path("current");
+            if (current.isMissingNode()) {
+                return null;
+            }
+
+            double temp = current.path("temperature_2m").asDouble(22.0);
+            double feels = current.path("apparent_temperature").asDouble(temp);
+            int humidity = current.path("relative_humidity_2m").asInt(58);
+            double wind = current.path("wind_speed_10m").asDouble(6.5);
+            int windDeg = current.path("wind_direction_10m").asInt(290);
+            int wmo = current.path("weather_code").asInt(2);
+
+            String inversionRisk = (wind < 8.0 && aqi >= 200) ? "HIGH" : (wind < 13.0 ? "MODERATE" : "LOW");
+            double visibilityKm = aqi > 320 ? 1.4 : (aqi > 200 ? 3.2 : 7.5);
+            WmoCondition desc = describeWmoCondition(wmo, aqi);
+
+            return new WeatherDto(
+                    Math.round(temp * 10.0) / 10.0,
+                    Math.round(feels * 10.0) / 10.0,
+                    humidity,
+                    Math.round(wind * 10.0) / 10.0,
+                    compassDirection(windDeg),
+                    desc.en(),
+                    desc.hi(),
+                    desc.iconKey(),
+                    inversionRisk,
+                    visibilityKm,
+                    "06:51 AM",
+                    "05:27 PM",
+                    "OPEN_METEO_LIVE"
+            );
+        } catch (Exception ex) {
+            log.debug("Open-Meteo weather lookup unavailable for ({}, {}), using seasonal model: {}",
+                    lat, lon, ex.getMessage());
+            return null;
+        }
+    }
+
+    private void appendOpenMeteoMatches(String query, List<LocationSearchResultDto> results) {
+        try {
+            String raw = geocodeClient.get()
+                    .uri("/v1/search?name={name}&count=5&language=en&format=json", query)
+                    .retrieve()
+                    .body(String.class);
+            JsonNode arr = objectMapper.readTree(raw).path("results");
+            if (!arr.isArray()) {
+                return;
+            }
+            for (JsonNode n : arr) {
+                String name = n.path("name").asText();
+                String admin1 = n.path("admin1").asText("");
+                String country = n.path("country").asText("");
+                double lat = n.path("latitude").asDouble();
+                double lon = n.path("longitude").asDouble();
+                String cityKey = inferNearestCityKey(lat, lon);
+                String label = name + (admin1.isBlank() ? "" : ", " + admin1);
+                boolean duplicate = results.stream()
+                        .anyMatch(r -> geoHashUtil.haversineKm(r.lat(), r.lon(), lat, lon) < 3.0);
+                if (!duplicate) {
+                    results.add(new LocationSearchResultDto(
+                            label, country.isBlank() ? "Live Geo Search" : country, cityKey, lat, lon, null));
+                }
+            }
+        } catch (Exception ex) {
+            log.debug("Open-Meteo geocoding offline for query '{}'; returning curated Indian localities: {}",
+                    query, ex.getMessage());
+        }
+    }
+
+    private WeatherDto buildSeasonalFallbackWeather(String cityKey, int aqi) {
+        return switch (cityKey == null ? "DELHI" : cityKey.toUpperCase()) {
+            case "BENGALURU" -> new WeatherDto(23.4, 23.1, 61, 11.8, "ESE", "Pleasant Breeze", "सुहावनी हवा", "cloud", "LOW", 8.2, "06:24 AM", "05:51 PM", "INDIAN_SEASONAL_SIMULATOR");
+            case "MUMBAI" -> new WeatherDto(29.8, 32.4, 72, 13.5, "WNW", "Coastal Haze", "तटीय धुंध", "haze", "MODERATE", 4.6, "06:52 AM", "06:01 PM", "INDIAN_SEASONAL_SIMULATOR");
+            case "KOLKATA" -> new WeatherDto(24.6, 25.5, 76, 5.8, "N", "Evening Mist & Smog", "शाम की धुंध और स्मॉग", "fog", "HIGH", 2.4, "05:56 AM", "04:51 PM", "INDIAN_SEASONAL_SIMULATOR");
+            case "PUNE" -> new WeatherDto(24.1, 23.8, 54, 10.4, "W", "Crisp Winter Sun", "हल्की सर्द धूप", "sun", "LOW", 7.8, "06:48 AM", "05:57 PM", "INDIAN_SEASONAL_SIMULATOR");
+            default -> new WeatherDto(17.8, 17.2, 68, 4.6, "NW", aqi > 300 ? "Dense Winter Smog" : "Thermal Haze", aqi > 300 ? "घना सर्दी का स्मॉग" : "सर्द धुंध", "haze", "HIGH", aqi > 300 ? 1.5 : 3.4, "06:53 AM", "05:25 PM", "INDIAN_SEASONAL_SIMULATOR");
+        };
+    }
+
+    private String[] formatOutlookWeather(WeatherDto weather, int dayOffset) {
+        if (dayOffset == 0) {
+            double lowWind = Math.max(3.0, weather.windSpeedKmh() - 1.5);
+            return new String[]{
+                    String.format("%.0f°C • Calm %.0f km/h wind • High overnight fog/inversion", weather.temperatureC() - 1, lowWind),
+                    String.format("%.0f°C • धीमी हवा (%.0f km/h) • सुबह धुंध और इन्वर्जन", weather.temperatureC() - 1, lowWind)
+            };
+        }
+        double breeze = weather.windSpeedKmh() + (dayOffset * 2.5);
+        return new String[]{
+                String.format("%.0f°C • %.0f km/h breeze • Improved afternoon mixing", weather.temperatureC() + dayOffset, breeze),
+                String.format("%.0f°C • तेज़ हवा (%.0f km/h) • दोपहर में हवा साफ़ होने की उम्मीद", weather.temperatureC() + dayOffset, breeze)
+        };
+    }
+
+    private String[] formatOutlookRecommendation(int projAqi, boolean hasSenior, boolean hasKid) {
+        if (projAqi >= 301) {
+            return new String[]{
+                    (hasSenior ? "Keep Seniors indoors until 12 PM; " : "")
+                            + "prepare damp door draft-stoppers tonight, run kitchen exhaust during tadka, and switch morning commute to AC Metro.",
+                    (hasSenior ? "बुजुर्गों को दोपहर 12 बजे तक अंदर रखें; " : "")
+                            + "आज रात दरवाज़ों पर गीला कपड़ा लगाएं, तड़के में एग्जॉस्ट चलाएं और सुबह मेट्रो से यात्रा करें।"
+            };
+        }
+        if (projAqi >= 201) {
+            return new String[]{
+                    (hasKid ? "Pack N95 mask in school bag; " : "")
+                            + "schedule outdoor errands between 1:00–3:30 PM and wet-mop floors instead of dry sweeping.",
+                    (hasKid ? "बच्चों के स्कूल बैग में एन95 मास्क रखें; " : "")
+                            + "बाहर के काम दोपहर 1:00–3:30 के बीच करें और झाड़ू के बजाय गीला पोंछा लगाएं।"
+            };
+        }
+        return new String[]{
+                "Favorable dispersion window! Air out rooms between 12–4 PM and enjoy safe outdoor walks.",
+                "हवा में सुधार! दोपहर 12 से 4 बजे के बीच खिड़कियां खोलें और सुरक्षित टहलें।"
+        };
+    }
+
     private String compassDirection(int deg) {
         String[] dirs = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
         return dirs[(int) Math.round(((deg % 360) / 45.0)) % 8];
     }
 
-    private String wmoToConditionEn(int wmo, int aqi) {
-        if (aqi >= 301) return "Severe Urban Smog";
-        if (aqi >= 201) return "Haze & Smog";
-        if (wmo == 0 || wmo == 1) return "Clear Sky";
-        if (wmo == 2 || wmo == 3) return "Partly Cloudy";
-        if (wmo >= 45 && wmo <= 48) return "Winter Fog / Mist";
-        if (wmo >= 51 && wmo <= 67) return "Light Rain";
-        return "Mild Haze";
-    }
-
-    private String wmoToConditionHi(int wmo, int aqi) {
-        if (aqi >= 301) return "घना स्मॉग";
-        if (aqi >= 201) return "धुंध और स्मॉग";
-        if (wmo == 0 || wmo == 1) return "साफ़ आसमान";
-        if (wmo == 2 || wmo == 3) return "आंशिक बादल";
-        if (wmo >= 45 && wmo <= 48) return "सर्द कोहरा";
-        if (wmo >= 51 && wmo <= 67) return "हल्की बारिश";
-        return "हल्की धुंध";
+    private WmoCondition describeWmoCondition(int wmo, int aqi) {
+        if (aqi >= 301) return new WmoCondition("Severe Urban Smog", "घना स्मॉग", "haze");
+        if (aqi >= 201) return new WmoCondition("Haze & Smog", "धुंध और स्मॉग", "haze");
+        if (wmo == 0 || wmo == 1) return new WmoCondition("Clear Sky", "साफ़ आसमान", "sun");
+        if (wmo == 2 || wmo == 3) return new WmoCondition("Partly Cloudy", "आंशिक बादल", "cloud");
+        if (wmo >= 45 && wmo <= 48) return new WmoCondition("Winter Fog / Mist", "सर्द कोहरा", "fog");
+        if (wmo >= 51 && wmo <= 67) return new WmoCondition("Light Rain", "हल्की बारिश", "cloud");
+        return new WmoCondition("Mild Haze", "हल्की धुंध", "cloud");
     }
 }

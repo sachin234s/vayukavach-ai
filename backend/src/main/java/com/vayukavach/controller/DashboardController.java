@@ -4,6 +4,7 @@ import com.vayukavach.dto.ApiDtos.CityPresetDto;
 import com.vayukavach.dto.ApiDtos.DashboardResponse;
 import com.vayukavach.dto.ApiDtos.LocationSearchResultDto;
 import com.vayukavach.service.DashboardService;
+import com.vayukavach.service.HouseholdActionService;
 import com.vayukavach.service.HouseholdContextService;
 import com.vayukavach.service.LocationWeatherService;
 import org.springframework.web.bind.annotation.*;
@@ -15,14 +16,17 @@ import java.util.List;
 public class DashboardController {
 
     private final DashboardService dashboardService;
+    private final HouseholdActionService actionService;
     private final HouseholdContextService contextService;
     private final LocationWeatherService locationWeatherService;
 
     public DashboardController(
             DashboardService dashboardService,
+            HouseholdActionService actionService,
             HouseholdContextService contextService,
             LocationWeatherService locationWeatherService) {
         this.dashboardService = dashboardService;
+        this.actionService = actionService;
         this.contextService = contextService;
         this.locationWeatherService = locationWeatherService;
     }
@@ -51,7 +55,7 @@ public class DashboardController {
     @PostMapping("/demo/reset")
     public DashboardResponse resetDemo(@RequestParam(required = false, defaultValue = "DELHI") String city) {
         contextService.getOrCreateDemoHousehold();
-        dashboardService.refreshAiActions(city, "ALL");
+        actionService.refreshAiActions(city, "ALL");
         return dashboardService.getDashboard(city, "ALL", false, null, null, null);
     }
 }

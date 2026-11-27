@@ -3,8 +3,8 @@ package com.vayukavach.controller;
 import com.vayukavach.domain.Household;
 import com.vayukavach.dto.ApiDtos.PrivacySettingsRequest;
 import com.vayukavach.security.PromptSanitizer;
-import com.vayukavach.service.DashboardService;
 import com.vayukavach.service.HouseholdContextService;
+import com.vayukavach.service.PrivacyVaultService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -16,22 +16,22 @@ import java.util.Map;
 @RequestMapping("/api/v1/privacy")
 public class PrivacyController {
 
-    private final DashboardService dashboardService;
+    private final PrivacyVaultService privacyVaultService;
     private final HouseholdContextService contextService;
     private final PromptSanitizer promptSanitizer;
 
     public PrivacyController(
-            DashboardService dashboardService,
+            PrivacyVaultService privacyVaultService,
             HouseholdContextService contextService,
             PromptSanitizer promptSanitizer) {
-        this.dashboardService = dashboardService;
+        this.privacyVaultService = privacyVaultService;
         this.contextService = contextService;
         this.promptSanitizer = promptSanitizer;
     }
 
     @PatchMapping("/settings")
     public Map<String, Object> updateSettings(@RequestBody PrivacySettingsRequest req) {
-        dashboardService.updatePrivacySettings(req.locationTrackingEnabled());
+        privacyVaultService.updatePrivacySettings(req.locationTrackingEnabled());
         return Map.of(
                 "status", "UPDATED",
                 "locationTrackingEnabled", req.locationTrackingEnabled()
@@ -46,7 +46,7 @@ public class PrivacyController {
 
     @GetMapping("/export")
     public ResponseEntity<Map<String, Object>> exportData() {
-        Map<String, Object> payload = dashboardService.exportHouseholdData();
+        Map<String, Object> payload = privacyVaultService.exportHouseholdData();
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=vayukavach-dpdp-export.json")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -55,7 +55,7 @@ public class PrivacyController {
 
     @DeleteMapping("/forget")
     public Map<String, Object> forgetFamilyData() {
-        dashboardService.forgetHouseholdData();
+        privacyVaultService.forgetHouseholdData();
         return Map.of(
                 "status", "FORGOTTEN",
                 "message", "All household profiles, health conditions, wellness check-ins, and telemetry logs have been permanently deleted under the DPDP Act."

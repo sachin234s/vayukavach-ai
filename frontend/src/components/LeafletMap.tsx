@@ -35,13 +35,17 @@ export const LeafletMap: React.FC<Props> = ({
   const mapRef = useRef<L.Map | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
   const pinCallbackRef = useRef(onPinHazard);
-  pinCallbackRef.current = onPinHazard;
+  const initialCenterRef = useRef<[number, number]>([activeLat || 28.6469, activeLon || 77.3164]);
+
+  useEffect(() => {
+    pinCallbackRef.current = onPinHazard;
+  }, [onPinHazard]);
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
     const map = L.map(containerRef.current, {
-      center: [activeLat || 28.6469, activeLon || 77.3164],
+      center: initialCenterRef.current,
       zoom: 13,
       zoomControl: false,
       attributionControl: false

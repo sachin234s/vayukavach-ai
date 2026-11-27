@@ -1,8 +1,14 @@
 package com.vayukavach.controller;
 
-import com.vayukavach.dto.ApiDtos.*;
+import com.vayukavach.dto.ApiDtos.ActionCompletionResponse;
+import com.vayukavach.dto.ApiDtos.ActionDto;
+import com.vayukavach.dto.ApiDtos.ActionStatusRequest;
+import com.vayukavach.dto.ApiDtos.FilterEquipmentDto;
+import com.vayukavach.dto.ApiDtos.FilterLogRequest;
+import com.vayukavach.dto.ApiDtos.HazardPinRequest;
+import com.vayukavach.dto.ApiDtos.WellnessCheckinRequest;
 import com.vayukavach.security.RateLimitService;
-import com.vayukavach.service.DashboardService;
+import com.vayukavach.service.HouseholdActionService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -16,11 +22,11 @@ import java.util.Map;
 @RequestMapping("/api/v1")
 public class ActionController {
 
-    private final DashboardService dashboardService;
+    private final HouseholdActionService actionService;
     private final RateLimitService rateLimitService;
 
-    public ActionController(DashboardService dashboardService, RateLimitService rateLimitService) {
-        this.dashboardService = dashboardService;
+    public ActionController(HouseholdActionService actionService, RateLimitService rateLimitService) {
+        this.actionService = actionService;
         this.rateLimitService = rateLimitService;
     }
 
@@ -28,7 +34,7 @@ public class ActionController {
     public ActionCompletionResponse updateActionStatus(
             @PathVariable Long id,
             @Valid @RequestBody ActionStatusRequest req) {
-        return dashboardService.updateActionStatus(id, req.status());
+        return actionService.updateActionStatus(id, req.status());
     }
 
     @PostMapping("/actions/refresh")
@@ -40,7 +46,7 @@ public class ActionController {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                     .body(Map.of("error", "GenAI rate limit reached. Try again in 1 minute."));
         }
-        List<ActionDto> list = dashboardService.refreshAiActions(city, persona);
+        List<ActionDto> list = actionService.refreshAiActions(city, persona);
         return ResponseEntity.ok(list);
     }
 
@@ -52,12 +58,12 @@ public class ActionController {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                     .body(Map.of("error", "Too many check-in requests. Please wait a minute."));
         }
-        return ResponseEntity.ok(dashboardService.recordCheckin(req));
+        return ResponseEntity.ok(actionService.recordCheckin(req));
     }
 
     @PostMapping("/filters/log")
     public FilterEquipmentDto updateFilter(@Valid @RequestBody FilterLogRequest req) {
-        return dashboardService.updateFilterLog(req);
+        return actionService.updateFilterLog(req);
     }
 
     @PostMapping("/hazards")
@@ -68,6 +74,6 @@ public class ActionController {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                     .body(Map.of("error", "Hazard pin rate limit reached. Please wait before pinning again."));
         }
-        return ResponseEntity.status(HttpStatus.CREATED).body(dashboardService.createCommunityHazardPin(req));
+        return ResponseEntity.status(HttpStatus.CREATED).body(actionService.createCommunityHazardPin(req));
     }
 }

@@ -10,6 +10,7 @@ backend/src/main/resources/static/
 
 # IDE & OS
 .DS_Store
+**/.DS_Store
 .idea/
 *.iml
 .vscode/
