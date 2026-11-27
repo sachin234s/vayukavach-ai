@@ -12,9 +12,9 @@
 
 ## 2. Approach & Core Logic
 
-1. **Strict Indian CPCB NAQI & GRAP Engine (`CpcbAqiCalculator`):**
-   - Evaluates air quality strictly on India's **CPCB 0–500 scale**: `0–50` Good, `51–100` Satisfactory, `101–200` Moderately Polluted, `201–300` Poor, `301–400` Very Poor, and `401–500` Severe.
-   - Automatically triggers **GRAP Stages I–IV** (`201+`, `301+`, `401+`, `450+`) and computes a 12-hour thermal-inversion curve (solar mixing midday vs. morning/evening boundary-layer trapping) to identify the **Next Safe Outdoor Window**.
+1. **Strict Indian CPCB NAQI & CAQM GRAP Engine (`CpcbAqiCalculator`):**
+   - Evaluates air quality strictly on India's **CPCB 0–500 scale**: `0–50` Good, `51–100` Satisfactory, `101–200` Moderately Polluted, `201–300` Poor, `301–400` Very Poor, and `401–500` Severe, with official CPCB breakpoint interpolation for `PM2.5` & `PM10` (`µg/m³` for particulates/gases, `mg/m³` for `CO`, and IMD metric weather in `°C`, `%`, `km/h`, `km`, `IST`).
+   - Automatically triggers **CAQM GRAP Stages I–IV** (`201–300` Stage I, `301–400` Stage II, `401–450` Stage III, `>450` Stage IV) and computes a 12-hour thermal-inversion curve (solar mixing midday vs. morning/evening boundary-layer trapping) to identify the **Next Safe Outdoor Window**.
 2. **Geospatial Interception & Pure-SQL Spatial Queries (`GeoHashUtil` + `AqiHotspotRepository`):**
    - **No PostGIS required:** Uses an indexed bounding-box pre-filter (`lat BETWEEN ... AND lon BETWEEN ...`) combined with pure SQL Haversine trigonometry (`6371.0 * ACOS(LEAST(1.0, GREATEST(-1.0, ...)))`) compatible with Neon/Render PostgreSQL and H2.
    - **Use Case 1 (Moving User):** Evaluates speed/heading (`POST /api/v1/telemetry/evaluate`), detects `>250 AQI` hotspots within a forward cone/1.8 km, recommends a buffered Green Corridor, and pushes a real-time **SSE alert** (`/api/v1/stream/alerts`).
@@ -45,7 +45,7 @@ React 18 UI (TypeScript + Tailwind + Leaflet OSM)
 Spring Boot 3.4.2 (Java 21, 512 MB Container Optimized)
    ├── Caffeine RAM Cache (5-min Ephemeral GPS Vectors, Weather, Rate Limits)
    ├── PromptSanitizer ──► Gemini 2.5 Flash (or IndianSmogRuleEngine fallback)
-   └── JPA + Flyway (V1–V3) ──► Neon PostgreSQL (or H2 PostgreSQL-mode locally)
+   └── JPA + Flyway (V1–V4) ──► Neon PostgreSQL (or H2 PostgreSQL-mode locally)
 ```
 
 ---
@@ -56,7 +56,7 @@ Spring Boot 3.4.2 (Java 21, 512 MB Container Optimized)
 - **Location Privacy Granularity:** Raw GPS coordinates are never stored in PostgreSQL; snapping to a ~300m grid (`~0.0027°`) provides sufficient hyperlocal accuracy for neighborhood smog interception while preventing exact home-address tracking.
 - **Historical & Weather Baselines:** Live weather and location search use keyless **Open-Meteo** APIs with 5-minute Caffeine caching and deterministic Indian seasonal fallbacks when offline; the 7-day history combines current station dynamics with household exposure logs for immediate demo clarity.
 - **Single-Container Free Tier Budget:** Production JVM flags target **512 MB RAM** containers (`-XX:MaxRAMPercentage=55.0 -XX:MaxMetaspaceSize=128m`), using Caffeine in-memory cache instead of an external Redis instance.
-- **Browser Capabilities:** Voice readout uses the browser's native **Web Speech API** (`en-IN` / `hi-IN`); geolocation defaults cleanly to curated city presets if the user declines browser GPS permission.
+- **Browser Capabilities:** Voice readout uses the browser's native **Web Speech API** (`en-IN` / `hi-IN` / `kn-IN` / `ta-IN` / `mr-IN` / `bn-IN`); geolocation defaults cleanly to curated city presets if the user declines browser GPS permission.
 
 ---
 
@@ -64,7 +64,7 @@ Spring Boot 3.4.2 (Java 21, 512 MB Container Optimized)
 
 | Focus Area | Implementation in VayuKavach AI |
 | --- | --- |
-| **Code Quality** | Clean layered architecture (`controller` -> `service` -> `repository` -> `domain`/`dto`/`security`), strict TypeScript types (`frontend/src/types.ts`), centralized `GlobalExceptionHandler` (no leaked stack traces), and Flyway versioned migrations (`V1`–`V3`). |
+| **Code Quality** | Clean layered architecture (`controller` -> `service` -> `repository` -> `domain`/`dto`/`security`), strict TypeScript types (`frontend/src/types.ts`), centralized `GlobalExceptionHandler` (no leaked stack traces), and Flyway versioned migrations (`V1`–`V4`). |
 | **Security** | **AES-256-GCM** field encryption (`AesGcmAttributeConverter`), PII-stripping `PromptSanitizer`, stateless **JWT** + BCrypt, `Content-Security-Policy` + `Permissions-Policy` headers, DOM-safe Leaflet popups (`textContent` preventing Stored XSS), per-IP Caffeine rate limiting (`429`), strict `401` post-deletion JWT rejection, and DPDP 1-click **Forget My Family Data**. |
 | **Efficiency** | Multi-stage Alpine `Dockerfile` tuned for 512 MB RAM (~63–71 MB idle JVM heap), Hikari pool capped at 5 connections, Caffeine 5-minute TTL caches eliminating Redis, indexed bounding-box Haversine queries eliminating PostGIS, and Google Maven Central CDN mirror for fast builds. |
 | **Testing** | **14/14 automated JUnit 5 tests** across `VayuKavachSecurityAndDomainTests` (5), `VayuKavachIntegrationTests` (4), and `VayuKavachPenetrationSecurityTests` (5: CSP headers, cross-household IDOR, forgotten-JWT `401`, XSS stripping, `429` brute-force throttling), plus `tsc && vite build`. |
