@@ -39,14 +39,35 @@ public class GeminiGenAiService {
             PromptSanitizer promptSanitizer,
             IndianSmogRuleEngine ruleEngine,
             ObjectMapper objectMapper) {
-        this.apiKey = apiKey != null ? apiKey.trim() : "";
-        this.model = model != null && !model.isBlank() ? model : "gemini-2.5-flash";
+        this.apiKey = resolveApiKey(apiKey);
+        this.model = model != null && !model.isBlank() ? model.trim() : "gemini-2.5-flash";
         this.promptSanitizer = promptSanitizer;
         this.ruleEngine = ruleEngine;
         this.objectMapper = objectMapper;
         this.restClient = RestClient.builder()
                 .baseUrl("https://generativelanguage.googleapis.com")
                 .build();
+        log.info("VayuKavach AI Engine initialized: {} (model={})",
+                isLiveGeminiEnabled() ? "GEMINI_LIVE" : "SMART_RULE_SIMULATOR", this.model);
+    }
+
+    private static String resolveApiKey(String configured) {
+        String candidate = configured;
+        if (candidate == null || candidate.isBlank()) {
+            candidate = System.getenv("GEMINI_API_KEY");
+        }
+        if (candidate == null || candidate.isBlank()) {
+            candidate = System.getenv("GOOGLE_API_KEY");
+        }
+        if (candidate == null) {
+            return "";
+        }
+        String trimmed = candidate.trim();
+        if ((trimmed.startsWith("\"") && trimmed.endsWith("\""))
+                || (trimmed.startsWith("'") && trimmed.endsWith("'"))) {
+            trimmed = trimmed.substring(1, trimmed.length() - 1).trim();
+        }
+        return trimmed;
     }
 
     public boolean isLiveGeminiEnabled() {
@@ -66,7 +87,6 @@ public class GeminiGenAiService {
             String latestMood,
             String activePersona) {
 
-        // Step 1: Always run DPDP PII Stripper first (even in fallback mode so Privacy Vault shows exact payload)
         Map<String, Object> sanitized = promptSanitizer.buildSanitizedPayload(
                 householdId, cityKey, gridId, aqi, grapStage,
                 dominantTrigger, isMoving, members, latestMood, activePersona
@@ -109,6 +129,10 @@ public class GeminiGenAiService {
             String jsonText = root.path("candidates").path(0).path("content").path("parts").path(0).path("text").asText();
             if (jsonText == null || jsonText.isBlank()) {
                 throw new IllegalStateException("Empty Gemini response");
+            }
+            jsonText = jsonText.trim();
+            if (jsonText.startsWith("```")) {
+                jsonText = jsonText.replaceFirst("^```[a-zA-Z]*\\s*", "").replaceFirst("\\s*```$", "").trim();
             }
 
             List<Map<String, Object>> parsed = objectMapper.readValue(jsonText, new TypeReference<>() {});
