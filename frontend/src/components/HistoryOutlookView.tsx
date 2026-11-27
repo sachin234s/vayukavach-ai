@@ -69,7 +69,11 @@ export function HistoryOutlookView({
                 {Math.round(day.tempAvgC)}°C
               </span>
               <span className="text-sm" title={`Mood: ${day.wellnessMood}`}>
-                {day.wellnessMood === 'FRESH' ? '😊' : day.wellnessMood === 'BREATHLESS' ? '😷' : '😐'}
+                {day.wellnessMood === 'FRESH'
+                  ? '😊'
+                  : day.wellnessMood === 'BREATHLESS'
+                    ? '😷'
+                    : '😐'}
               </span>
             </div>
           ))}
@@ -82,7 +86,10 @@ export function HistoryOutlookView({
               className="px-3.5 py-2.5 rounded-2xl bg-white/5 border border-white/5 flex flex-wrap items-center justify-between gap-2 text-xs"
             >
               <div className="flex items-center gap-2.5">
-                <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: day.colorHex }} />
+                <span
+                  className="w-2.5 h-2.5 rounded-full"
+                  style={{ backgroundColor: day.colorHex }}
+                />
                 <strong className="text-white">
                   {day.dayName} ({day.dateLabel})
                 </strong>
@@ -147,6 +154,7 @@ export function HistoryOutlookView({
                     Model confidence: {day.confidencePercent}%
                   </span>
                   <button
+                    type="button"
                     onClick={() =>
                       onSpeak(`${day.dayLabel}. Projected AQI ${day.projectedAqi}. ${outlook.rec}`)
                     }

@@ -62,6 +62,7 @@ export function CivicMicroWidgets({
               <div className="flex items-center gap-1.5 shrink-0">
                 <span className="text-slate-400">{Math.round(f.remainingPercent)}% left</span>
                 <button
+                  type="button"
                   disabled={busyAction}
                   onClick={() => onUpdateFilter(f.id, false)}
                   className="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px]"
@@ -69,6 +70,7 @@ export function CivicMicroWidgets({
                   +4h
                 </button>
                 <button
+                  type="button"
                   disabled={busyAction}
                   onClick={() => onUpdateFilter(f.id, true)}
                   className="px-2 py-0.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-[11px]"

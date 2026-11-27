@@ -33,6 +33,7 @@ export function FamilyModeBar({
           Family Mode:
         </span>
         <button
+          type="button"
           onClick={() => onSelectMember(null)}
           className={`min-h-[38px] px-3 rounded-xl text-xs font-bold transition ${
             activeMemberId === null
@@ -45,6 +46,7 @@ export function FamilyModeBar({
 
         {members.map((m) => (
           <button
+            type="button"
             key={m.id}
             onClick={() => onSelectMember(m)}
             className={`min-h-[38px] px-3 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
@@ -61,6 +63,7 @@ export function FamilyModeBar({
         ))}
 
         <button
+          type="button"
           onClick={onOpenFamilyModal}
           className="min-h-[38px] px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center gap-1"
         >
@@ -71,18 +74,24 @@ export function FamilyModeBar({
 
       <div className="flex items-center bg-slate-900/90 p-1 rounded-2xl border border-white/10">
         <button
+          type="button"
           onClick={() => onSelectTab('live')}
           className={`min-h-[38px] px-3.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${
-            activeTab === 'live' ? 'bg-white text-slate-950 shadow' : 'text-slate-300 hover:text-white'
+            activeTab === 'live'
+              ? 'bg-white text-slate-950 shadow'
+              : 'text-slate-300 hover:text-white'
           }`}
         >
           <Wind className="w-3.5 h-3.5" />
           {ui.liveShieldTab}
         </button>
         <button
+          type="button"
           onClick={() => onSelectTab('history')}
           className={`min-h-[38px] px-3.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${
-            activeTab === 'history' ? 'bg-white text-slate-950 shadow' : 'text-slate-300 hover:text-white'
+            activeTab === 'history'
+              ? 'bg-white text-slate-950 shadow'
+              : 'text-slate-300 hover:text-white'
           }`}
         >
           <History className="w-3.5 h-3.5" />

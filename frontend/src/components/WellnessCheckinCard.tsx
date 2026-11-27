@@ -33,6 +33,7 @@ export function WellnessCheckinCard({ recentCheckins, lang, busyAction, onChecki
       <div className="grid grid-cols-3 gap-2.5">
         {options.map((item) => (
           <button
+            type="button"
             key={item.mood}
             disabled={busyAction}
             onClick={() => onCheckin(item.mood)}

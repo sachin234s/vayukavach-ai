@@ -50,7 +50,9 @@ export function App() {
     <div className="min-h-screen bg-[#0B0F17] text-slate-100 pb-24">
       <div
         className="pointer-events-none fixed inset-x-0 top-0 h-80 opacity-25 blur-3xl transition-colors duration-700"
-        style={{ background: `radial-gradient(circle at 30% 0%, ${data.status.colorHex}, transparent 65%)` }}
+        style={{
+          background: `radial-gradient(circle at 30% 0%, ${data.status.colorHex}, transparent 65%)`
+        }}
       />
 
       <div className="relative max-w-[1440px] mx-auto px-4 sm:px-6 pt-4 space-y-4">
@@ -129,13 +131,14 @@ export function App() {
         {activeMember && (
           <div className="px-4 py-2 rounded-2xl bg-sky-500/10 border border-sky-400/25 flex flex-wrap items-center justify-between gap-2 text-xs text-sky-200">
             <span>
-              Viewing <strong>{activeMember.displayName}</strong> ({activeMember.personaType}) • Health:{' '}
-              <span className="text-slate-300">{activeMember.healthConditions}</span> • Saved Layout:{' '}
-              <strong>{ctrl.seniorMode ? 'Easy View' : 'Standard'}</strong> /{' '}
+              Viewing <strong>{activeMember.displayName}</strong> ({activeMember.personaType}) •
+              Health: <span className="text-slate-300">{activeMember.healthConditions}</span> •
+              Saved Layout: <strong>{ctrl.seniorMode ? 'Easy View' : 'Standard'}</strong> /{' '}
               <strong>{ctrl.lang.toUpperCase()}</strong> /{' '}
               <strong>{ctrl.activeTab === 'history' ? 'History & Outlook' : 'Live Shield'}</strong>
             </span>
             <button
+              type="button"
               onClick={() => {
                 const next = !ctrl.compactMap;
                 ctrl.setCompactMap(next);
@@ -170,7 +173,11 @@ export function App() {
           <main className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             <section className="lg:col-span-7 space-y-5">
               <HeroAqiCard status={data.status} pollutants={data.pollutants} lang={ctrl.lang} />
-              <Forecast12hCard forecast12h={data.forecast12h} seniorMode={ctrl.seniorMode} lang={ctrl.lang} />
+              <Forecast12hCard
+                forecast12h={data.forecast12h}
+                seniorMode={ctrl.seniorMode}
+                lang={ctrl.lang}
+              />
 
               <div className="glass-card rounded-3xl p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -184,8 +191,11 @@ export function App() {
                     </p>
                   </div>
                   <button
+                    type="button"
                     disabled={ctrl.busyAction}
-                    onClick={() => void ctrl.pinHazard(data.activeLat + 0.003, data.activeLon + 0.002)}
+                    onClick={() =>
+                      void ctrl.pinHazard(data.activeLat + 0.003, data.activeLon + 0.002)
+                    }
                     className="min-h-[44px] px-3.5 rounded-2xl bg-orange-500/20 hover:bg-orange-500/30 border border-orange-400/30 text-orange-200 text-xs font-bold flex items-center gap-1.5"
                   >
                     <Flame className="w-4 h-4" />
@@ -212,7 +222,9 @@ export function App() {
                     ctrl.setCommuteKm(val);
                     void ctrl.persistMemberState(ctrl.activeMemberId, { commuteKm: val });
                   }}
-                  onUpdateFilter={(id, resetReplaced) => void ctrl.updateFilterLog(id, resetReplaced)}
+                  onUpdateFilter={(id, resetReplaced) =>
+                    void ctrl.updateFilterLog(id, resetReplaced)
+                  }
                 />
               </div>
             </section>

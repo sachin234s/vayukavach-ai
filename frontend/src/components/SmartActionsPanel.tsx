@@ -42,6 +42,7 @@ export function SmartActionsPanel({
             {aiEngineMode === 'GEMINI_LIVE' ? 'Gemini Live' : 'Smart Rule Engine'}
           </span>
           <button
+            type="button"
             disabled={busyAction}
             onClick={onRefresh}
             title="Refresh AI recommendations"
@@ -99,6 +100,7 @@ export function SmartActionsPanel({
 
                 <div className="flex flex-col gap-2 shrink-0">
                   <button
+                    type="button"
                     disabled={busyAction}
                     onClick={() => onToggleDone(action.id, action.status)}
                     className={`min-h-[48px] px-3.5 rounded-2xl text-xs font-bold flex items-center gap-1.5 transition ${
@@ -112,6 +114,7 @@ export function SmartActionsPanel({
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => onSpeak(`${localized.title}. ${localized.desc}`)}
                     aria-label="Read remedy aloud"
                     className="min-h-[40px] px-3 rounded-xl bg-white/5 hover:bg-white/15 text-xs font-semibold flex items-center justify-center gap-1 text-slate-300"

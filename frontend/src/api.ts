@@ -10,7 +10,8 @@ import {
   WellnessCheckin
 } from './types';
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') || '';
+const API_BASE =
+  (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') || '';
 
 const TOKEN_KEY = 'vayukavach_jwt';
 
@@ -185,10 +186,13 @@ export const api = {
     }),
 
   login: (email: string, password: string) =>
-    request<{ token: string; email: string; displayName: string; familyName: string }>('/api/v1/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ email, password })
-    }),
+    request<{ token: string; email: string; displayName: string; familyName: string }>(
+      '/api/v1/auth/login',
+      {
+        method: 'POST',
+        body: JSON.stringify({ email, password })
+      }
+    ),
 
   register: (payload: {
     email: string;
@@ -197,10 +201,13 @@ export const api = {
     familyName: string;
     cityKey: string;
   }) =>
-    request<{ token: string; email: string; displayName: string; familyName: string }>('/api/v1/auth/register', {
-      method: 'POST',
-      body: JSON.stringify(payload)
-    }),
+    request<{ token: string; email: string; displayName: string; familyName: string }>(
+      '/api/v1/auth/register',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      }
+    ),
 
   sseUrl: `${API_BASE}/api/v1/stream/alerts`
 };

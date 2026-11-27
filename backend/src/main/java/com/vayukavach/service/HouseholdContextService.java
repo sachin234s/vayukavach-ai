@@ -1,8 +1,19 @@
 package com.vayukavach.service;
 
 import com.vayukavach.config.JwtAuthenticationFilter.AuthenticatedPrincipal;
-import com.vayukavach.domain.*;
-import com.vayukavach.repository.*;
+import com.vayukavach.domain.ActionRecommendation;
+import com.vayukavach.domain.FamilyMember;
+import com.vayukavach.domain.FilterEquipment;
+import com.vayukavach.domain.Household;
+import com.vayukavach.domain.TelemetryLog;
+import com.vayukavach.domain.WellnessCheckin;
+import com.vayukavach.repository.ActionRecommendationRepository;
+import com.vayukavach.repository.FamilyMemberRepository;
+import com.vayukavach.repository.FilterEquipmentRepository;
+import com.vayukavach.repository.HouseholdRepository;
+import com.vayukavach.repository.TelemetryLogRepository;
+import com.vayukavach.repository.UserAccountRepository;
+import com.vayukavach.repository.WellnessCheckinRepository;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -14,11 +25,15 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
+/**
+ * Resolves the active authenticated or zero-login demo household and seeds realistic initial fixtures.
+ */
 @Service
 public class HouseholdContextService implements CommandLineRunner {
 
     public static final String DEMO_HOUSEHOLD_CODE = "SHARMA_DEMO";
     public static final String DEMO_USER_EMAIL = "sharma.demo@vayukavach.in";
+    private static final String DEMO_PASSWORD_SEED = "SharmaDemo@2026";
 
     private final HouseholdRepository householdRepository;
     private final UserAccountRepository userAccountRepository;
@@ -52,8 +67,8 @@ public class HouseholdContextService implements CommandLineRunner {
     @Transactional
     public void run(String... args) {
         userAccountRepository.findByEmail(DEMO_USER_EMAIL).ifPresent(user -> {
-            if (!passwordEncoder.matches("SharmaDemo@2026", user.getPasswordHash())) {
-                user.setPasswordHash(passwordEncoder.encode("SharmaDemo@2026"));
+            if (!passwordEncoder.matches(DEMO_PASSWORD_SEED, user.getPasswordHash())) {
+                user.setPasswordHash(passwordEncoder.encode(DEMO_PASSWORD_SEED));
                 userAccountRepository.save(user);
             }
         });
@@ -71,7 +86,7 @@ public class HouseholdContextService implements CommandLineRunner {
 
     /**
      * Prevents privilege confusion: an authenticated JWT whose household was forgotten/deleted
-     * will NEVER silently fall back to the shared demo household.
+     * will never silently fall back to the shared demo household.
      */
     public Household resolveCurrentHousehold() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
@@ -85,17 +100,26 @@ public class HouseholdContextService implements CommandLineRunner {
         return getOrCreateDemoHousehold();
     }
 
+    /**
+     * Returns true when the caller is browsing without a JWT bearer session.
+     */
     public boolean isDemoSession() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         return auth == null || !(auth.getPrincipal() instanceof AuthenticatedPrincipal);
     }
 
+    /**
+     * Returns the demo household, creating seeded multi-generational records if absent.
+     */
     @Transactional
     public Household getOrCreateDemoHousehold() {
         return householdRepository.findByHouseholdCode(DEMO_HOUSEHOLD_CODE)
                 .orElseGet(this::createFreshDemoHousehold);
     }
 
+    /**
+     * Seeds a fresh zero-login demo household with three generations, starter actions, filters, check-in, and grid log.
+     */
     @Transactional
     public Household createFreshDemoHousehold() {
         Household h = new Household();
@@ -108,122 +132,117 @@ public class HouseholdContextService implements CommandLineRunner {
         h.setCo2SavedTotalG(1850.0);
         h = householdRepository.save(h);
 
-        FamilyMember senior = new FamilyMember();
-        senior.setHouseholdId(h.getId());
-        senior.setPersonaType("SENIOR");
-        senior.setAnonymizedCode("Member_A: Senior_72_Asthma");
-        senior.setDisplayName("Dada Ji (72)");
-        senior.setAge(72);
-        senior.setHealthConditions("Mild Bronchial Asthma & Hypertension");
-        senior.setSensitivityMultiplier(1.45);
-        senior.setUiPreferencesJson("{\"seniorMode\":true,\"lang\":\"hi\",\"activeTab\":\"live\",\"commuteKm\":2,\"compactMap\":false}");
-        senior = familyMemberRepository.save(senior);
+        FamilyMember senior = saveMember(h.getId(), "SENIOR", "Member_A: Senior_72_Asthma", "Dada Ji (72)", 72,
+                "Mild Bronchial Asthma & Hypertension", 1.45,
+                "{\"seniorMode\":true,\"lang\":\"hi\",\"activeTab\":\"live\",\"commuteKm\":2,\"compactMap\":false}");
+        FamilyMember adult = saveMember(h.getId(), "ADULT", "Member_B: Adult_38_Commuter", "Priya (38)", 38,
+                "Allergic Rhinitis during peak winter smog", 1.15,
+                "{\"seniorMode\":false,\"lang\":\"en\",\"activeTab\":\"live\",\"commuteKm\":14,\"compactMap\":false}");
+        FamilyMember kid = saveMember(h.getId(), "KID", "Member_C: Kid_9_School", "Aarav (9)", 9,
+                "Developing Lungs - Morning School Bus", 1.35,
+                "{\"seniorMode\":false,\"lang\":\"en\",\"activeTab\":\"live\",\"commuteKm\":5,\"compactMap\":false}");
 
-        FamilyMember adult = new FamilyMember();
-        adult.setHouseholdId(h.getId());
-        adult.setPersonaType("ADULT");
-        adult.setAnonymizedCode("Member_B: Adult_38_Commuter");
-        adult.setDisplayName("Priya (38)");
-        adult.setAge(38);
-        adult.setHealthConditions("Allergic Rhinitis during peak winter smog");
-        adult.setSensitivityMultiplier(1.15);
-        adult.setUiPreferencesJson("{\"seniorMode\":false,\"lang\":\"en\",\"activeTab\":\"live\",\"commuteKm\":14,\"compactMap\":false}");
-        adult = familyMemberRepository.save(adult);
-
-        FamilyMember kid = new FamilyMember();
-        kid.setHouseholdId(h.getId());
-        kid.setPersonaType("KID");
-        kid.setAnonymizedCode("Member_C: Kid_9_School");
-        kid.setDisplayName("Aarav (9)");
-        kid.setAge(9);
-        kid.setHealthConditions("Developing Lungs - Morning School Bus");
-        kid.setSensitivityMultiplier(1.35);
-        kid.setUiPreferencesJson("{\"seniorMode\":false,\"lang\":\"en\",\"activeTab\":\"live\",\"commuteKm\":5,\"compactMap\":false}");
-        kid = familyMemberRepository.save(kid);
-
-        ActionRecommendation a1 = new ActionRecommendation();
-        a1.setHouseholdId(h.getId());
-        a1.setMemberId(senior.getId());
-        a1.setPersonaType("SENIOR");
-        a1.setTitleEn("Damp Cloth Draft-Stopper + Indoor Rest");
-        a1.setTitleHi("दरवाज़ों के नीचे गीला कपड़ा लगाएं और अंदर रहें");
-        a1.setDescriptionEn("Place damp folded cloth along main door gaps and keep Dada Ji indoors; avoid morning walk before 11:30 AM.");
-        a1.setDescriptionHi("मुख्य दरवाज़े के नीचे गीला कपड़ा रखें और दादा जी को सुबह 11:30 बजे से पहले बाहर न टहलने दें।");
-        a1.setCategory("INDOOR_SHIELD");
-        a1.setPriority(1);
-        a1.setEstimatedPm25SavedUg(42.0);
-        a1.setEstimatedCo2SavedG(0.0);
-        a1.setGrapStage("STAGE_II");
-        a1.setTriggerReason("Morning Thermal Inversion (AQI 386)");
-        actionRepository.save(a1);
-
-        ActionRecommendation a2 = new ActionRecommendation();
-        a2.setHouseholdId(h.getId());
-        a2.setMemberId(adult.getId());
-        a2.setPersonaType("ADULT");
-        a2.setTitleEn("Switch Scooter Commute to AC Metro + N95 Fit");
-        a2.setTitleHi("दोपहिया की जगह एसी मेट्रो और एन95 मास्क चुनें");
-        a2.setDescriptionEn("Swap two-wheeler trip near Anand Vihar bottleneck for AC Metro; perform 2-finger nose-bridge seal check on N95.");
-        a2.setDescriptionHi("आनंद विहार जाम से बचने के लिए एसी मेट्रो लें और एन95 मास्क की नोज़-क्लिप ठीक से दबाकर जांचें।");
-        a2.setCategory("COMMUTE_SWITCH");
-        a2.setPriority(2);
-        a2.setEstimatedPm25SavedUg(68.5);
-        a2.setEstimatedCo2SavedG(1420.0);
-        a2.setGrapStage("STAGE_II");
-        a2.setTriggerReason("Traffic Bottleneck NO2 + PM2.5 Spike");
-        actionRepository.save(a2);
-
-        ActionRecommendation a3 = new ActionRecommendation();
-        a3.setHouseholdId(h.getId());
-        a3.setMemberId(kid.getId());
-        a3.setPersonaType("KID");
-        a3.setTitleEn("Wet-Mop Floors + Exhaust During Tadka");
-        a3.setTitleHi("झाड़ू के बजाय गीला पोंछा और तड़के के समय एग्जॉस्ट चलाएं");
-        a3.setDescriptionEn("Use wet mopping instead of dry broom sweeping to prevent dust resuspension; keep kitchen exhaust ON during tadka.");
-        a3.setDescriptionHi("सूखी झाड़ू से धूल उड़ती है—गीला पोंछा लगाएं और तड़के के बाद 10 मिनट तक एग्जॉस्ट फैन चलाए रखें।");
-        a3.setCategory("HOUSEHOLD_HYGIENE");
-        a3.setPriority(3);
-        a3.setEstimatedPm25SavedUg(31.0);
-        a3.setEstimatedCo2SavedG(0.0);
-        a3.setGrapStage("STAGE_II");
-        a3.setTriggerReason("Indoor PM2.5 Resuspension Control");
-        actionRepository.save(a3);
-
-        FilterEquipment f1 = new FilterEquipment();
-        f1.setHouseholdId(h.getId());
-        f1.setEquipmentType("N95_MASK");
-        f1.setLabel("Priya & Aarav N95/N99 Masks");
-        f1.setTotalCapacityHours(40);
-        f1.setUsedHours(26.5);
-        filterRepository.save(f1);
-
-        FilterEquipment f2 = new FilterEquipment();
-        f2.setHouseholdId(h.getId());
-        f2.setEquipmentType("HEPA_PURIFIER");
-        f2.setLabel("Living Room HEPA-13 Filter");
-        f2.setTotalCapacityHours(1800);
-        f2.setUsedHours(1140.0);
-        filterRepository.save(f2);
-
-        WellnessCheckin w = new WellnessCheckin();
-        w.setHouseholdId(h.getId());
-        w.setMemberId(senior.getId());
-        w.setMood("MILD_IRRITATION");
-        w.setNotes("Slight throat scratchiness around 7:30 AM");
-        w.setAqiAtCheckin(386);
-        checkinRepository.save(w);
-
-        TelemetryLog t = new TelemetryLog();
-        t.setHouseholdId(h.getId());
-        t.setGridId("DEL_2865_7731");
-        t.setFuzzedLat(28.647);
-        t.setFuzzedLon(77.316);
-        t.setCityKey("DELHI");
-        t.setAqi(386);
-        t.setPm25(231.8);
-        t.setGrapStage("STAGE_II");
-        telemetryLogRepository.save(t);
-
+        seedDemoActions(h.getId(), senior.getId(), adult.getId(), kid.getId());
+        seedDemoFilters(h.getId());
+        seedInitialCheckinAndTelemetry(h.getId(), senior.getId());
         return h;
+    }
+
+    private FamilyMember saveMember(
+            Long householdId, String persona, String code, String name, int age,
+            String conditions, double sensitivity, String uiJson) {
+        FamilyMember member = new FamilyMember();
+        member.setHouseholdId(householdId);
+        member.setPersonaType(persona);
+        member.setAnonymizedCode(code);
+        member.setDisplayName(name);
+        member.setAge(age);
+        member.setHealthConditions(conditions);
+        member.setSensitivityMultiplier(sensitivity);
+        member.setUiPreferencesJson(uiJson);
+        return familyMemberRepository.save(member);
+    }
+
+    private void seedDemoActions(Long householdId, Long seniorId, Long adultId, Long kidId) {
+        actionRepository.saveAll(List.of(
+                buildAction(householdId, seniorId, "SENIOR",
+                        "Damp Cloth Draft-Stopper + Indoor Rest",
+                        "दरवाज़ों के नीचे गीला कपड़ा लगाएं और अंदर रहें",
+                        "Place damp folded cloth along main door gaps and keep Dada Ji indoors; avoid morning walk before 11:30 AM.",
+                        "मुख्य दरवाज़े के नीचे गीला कपड़ा रखें और दादा जी को सुबह 11:30 बजे से पहले बाहर न टहलने दें।",
+                        "INDOOR_SHIELD", 1, 42.0, 0.0, "Morning Thermal Inversion (AQI 386)"),
+                buildAction(householdId, adultId, "ADULT",
+                        "Switch Scooter Commute to AC Metro + N95 Fit",
+                        "दोपहिया की जगह एसी मेट्रो और एन95 मास्क चुनें",
+                        "Swap two-wheeler trip near Anand Vihar bottleneck for AC Metro; perform 2-finger nose-bridge seal check on N95.",
+                        "आनंद विहार जाम से बचने के लिए एसी मेट्रो लें और एन95 मास्क की नोज़-क्लिप ठीक से दबाकर जांचें।",
+                        "COMMUTE_SWITCH", 2, 68.5, 1420.0, "Traffic Bottleneck NO2 + PM2.5 Spike"),
+                buildAction(householdId, kidId, "KID",
+                        "Wet-Mop Floors + Exhaust During Tadka",
+                        "झाड़ू के बजाय गीला पोंछा और तड़के के समय एग्जॉस्ट चलाएं",
+                        "Use wet mopping instead of dry broom sweeping to prevent dust resuspension; keep kitchen exhaust ON during tadka.",
+                        "सूखी झाड़ू से धूल उड़ती है—गीला पोंछा लगाएं और तड़के के बाद 10 मिनट तक एग्जॉस्ट फैन चलाए रखें।",
+                        "HOUSEHOLD_HYGIENE", 3, 31.0, 0.0, "Indoor PM2.5 Resuspension Control")
+        ));
+    }
+
+    private ActionRecommendation buildAction(
+            Long householdId, Long memberId, String persona, String titleEn, String titleHi,
+            String descEn, String descHi, String category, int priority,
+            double pm25Saved, double co2Saved, String triggerReason) {
+        ActionRecommendation rec = new ActionRecommendation();
+        rec.setHouseholdId(householdId);
+        rec.setMemberId(memberId);
+        rec.setPersonaType(persona);
+        rec.setTitleEn(titleEn);
+        rec.setTitleHi(titleHi);
+        rec.setDescriptionEn(descEn);
+        rec.setDescriptionHi(descHi);
+        rec.setCategory(category);
+        rec.setPriority(priority);
+        rec.setEstimatedPm25SavedUg(pm25Saved);
+        rec.setEstimatedCo2SavedG(co2Saved);
+        rec.setGrapStage("STAGE_II");
+        rec.setTriggerReason(triggerReason);
+        return rec;
+    }
+
+    private void seedDemoFilters(Long householdId) {
+        FilterEquipment mask = new FilterEquipment();
+        mask.setHouseholdId(householdId);
+        mask.setEquipmentType("N95_MASK");
+        mask.setLabel("Priya & Aarav N95/N99 Masks");
+        mask.setTotalCapacityHours(40);
+        mask.setUsedHours(26.5);
+
+        FilterEquipment hepa = new FilterEquipment();
+        hepa.setHouseholdId(householdId);
+        hepa.setEquipmentType("HEPA_PURIFIER");
+        hepa.setLabel("Living Room HEPA-13 Filter");
+        hepa.setTotalCapacityHours(1800);
+        hepa.setUsedHours(1140.0);
+
+        filterRepository.saveAll(List.of(mask, hepa));
+    }
+
+    private void seedInitialCheckinAndTelemetry(Long householdId, Long seniorId) {
+        WellnessCheckin checkin = new WellnessCheckin();
+        checkin.setHouseholdId(householdId);
+        checkin.setMemberId(seniorId);
+        checkin.setMood("MILD_IRRITATION");
+        checkin.setNotes("Slight throat scratchiness around 7:30 AM");
+        checkin.setAqiAtCheckin(386);
+        checkinRepository.save(checkin);
+
+        TelemetryLog logEntry = new TelemetryLog();
+        logEntry.setHouseholdId(householdId);
+        logEntry.setGridId("DEL_2865_7731");
+        logEntry.setFuzzedLat(28.647);
+        logEntry.setFuzzedLon(77.316);
+        logEntry.setCityKey("DELHI");
+        logEntry.setAqi(386);
+        logEntry.setPm25(231.8);
+        logEntry.setGrapStage("STAGE_II");
+        telemetryLogRepository.save(logEntry);
     }
 }

@@ -83,7 +83,12 @@ export const FamilyModeModal: React.FC<Props> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="family-modal-title"
+      className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+    >
       <div className="glass-card w-full max-w-2xl rounded-3xl p-6 max-h-[90vh] overflow-y-auto text-slate-100">
         <div className="flex items-center justify-between pb-4 border-b border-white/10">
           <div className="flex items-center gap-3">
@@ -91,13 +96,17 @@ export const FamilyModeModal: React.FC<Props> = ({
               <Users className="w-6 h-6" />
             </div>
             <div>
-              <h2 className="text-lg font-bold">Family Mode &amp; Per-Member Layout</h2>
+              <h2 id="family-modal-title" className="text-lg font-bold">
+                Family Mode &amp; Per-Member Layout
+              </h2>
               <p className="text-xs text-slate-400">
-                Each member keeps their own UI view (Senior Mode, Language, Tab, Commute) &amp; AES-256 encrypted health profile.
+                Each member keeps their own UI view (Senior Mode, Language, Tab, Commute) &amp;
+                AES-256 encrypted health profile.
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
             aria-label="Close family mode modal"
             className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-white/5 hover:bg-white/10"
@@ -114,9 +123,7 @@ export const FamilyModeModal: React.FC<Props> = ({
               <div
                 key={m.id}
                 className={`p-3.5 rounded-2xl border flex flex-wrap items-center justify-between gap-3 ${
-                  isSelected
-                    ? 'bg-sky-500/15 border-sky-400/50'
-                    : 'bg-white/5 border-white/10'
+                  isSelected ? 'bg-sky-500/15 border-sky-400/50' : 'bg-white/5 border-white/10'
                 }`}
               >
                 <div className="space-y-0.5">
@@ -126,7 +133,8 @@ export const FamilyModeModal: React.FC<Props> = ({
                       {m.personaType}
                     </span>
                     <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300">
-                      {m.uiPreferences.seniorMode ? 'Easy View' : 'Standard'} • {m.uiPreferences.lang.toUpperCase()}
+                      {m.uiPreferences.seniorMode ? 'Easy View' : 'Standard'} •{' '}
+                      {m.uiPreferences.lang.toUpperCase()}
                     </span>
                   </div>
                   <p className="text-xs text-slate-400">{m.healthConditions}</p>

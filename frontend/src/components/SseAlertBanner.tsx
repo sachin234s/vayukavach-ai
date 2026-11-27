@@ -26,6 +26,7 @@ export function SseAlertBanner({ alert, lang, onDismiss }: Props) {
         </div>
       </div>
       <button
+        type="button"
         onClick={onDismiss}
         className="min-h-[40px] px-3 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold"
       >

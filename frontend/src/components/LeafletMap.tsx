@@ -195,7 +195,10 @@ export const LeafletMap: React.FC<Props> = ({
         fillColor: '#0EA5E9',
         fillOpacity: 0.95
       })
-        .bindTooltip('Moving User (Ephemeral Vector — Rerouting)', { permanent: true, direction: 'top' })
+        .bindTooltip('Moving User (Ephemeral Vector — Rerouting)', {
+          permanent: true,
+          direction: 'top'
+        })
         .addTo(group);
     }
   }, [activeLat, activeLon, hotspots, routes, simulatingMove]);

@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * 100% deterministic offline/keyless fallback engine for Indian urban smog remedies.
@@ -27,9 +28,9 @@ public class IndianSmogRuleEngine {
         List<ActionRecommendation> list = new ArrayList<>();
         boolean breathless = "BREATHLESS".equalsIgnoreCase(latestMood) || "MILD_IRRITATION".equalsIgnoreCase(latestMood);
 
-        Long seniorId = members.stream().filter(m -> "SENIOR".equals(m.getPersonaType())).map(FamilyMember::getId).findFirst().orElse(null);
-        Long adultId = members.stream().filter(m -> "ADULT".equals(m.getPersonaType())).map(FamilyMember::getId).findFirst().orElse(null);
-        Long kidId = members.stream().filter(m -> "KID".equals(m.getPersonaType())).map(FamilyMember::getId).findFirst().orElse(null);
+        Long seniorId = findMemberIdByPersona(members, "SENIOR");
+        Long adultId = findMemberIdByPersona(members, "ADULT");
+        Long kidId = findMemberIdByPersona(members, "KID");
 
         if (isMoving) {
             list.add(build(
@@ -75,6 +76,15 @@ public class IndianSmogRuleEngine {
         }
 
         return list.subList(0, Math.min(3, list.size()));
+    }
+
+    private Long findMemberIdByPersona(List<FamilyMember> members, String personaType) {
+        return members.stream()
+                .filter(m -> personaType.equals(m.getPersonaType()))
+                .map(FamilyMember::getId)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse(null);
     }
 
     private ActionRecommendation build(

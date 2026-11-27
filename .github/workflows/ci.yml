@@ -29,10 +29,12 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - name: Install dependencies & verify typecheck, lint, and production build
+      - name: Install dependencies & verify typecheck, lint, unit tests, and build
         working-directory: frontend
         run: |
           npm ci
           npm run typecheck
           npm run lint
+          npm test
+          npm run format:check
           npm run build

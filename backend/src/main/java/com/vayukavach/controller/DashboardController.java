@@ -7,7 +7,11 @@ import com.vayukavach.service.DashboardService;
 import com.vayukavach.service.HouseholdActionService;
 import com.vayukavach.service.HouseholdContextService;
 import com.vayukavach.service.LocationWeatherService;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 

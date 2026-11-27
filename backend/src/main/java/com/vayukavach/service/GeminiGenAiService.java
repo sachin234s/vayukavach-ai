@@ -16,6 +16,7 @@ import org.springframework.web.client.RestClient;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Gemini GenAI Structured JSON Client with mandatory DPDP PromptSanitizer
@@ -148,7 +149,12 @@ public class GeminiGenAiService {
                 }
                 rec.setPersonaType(pType);
                 String finalPType = pType;
-                rec.setMemberId(members.stream().filter(m -> finalPType.equals(m.getPersonaType())).map(FamilyMember::getId).findFirst().orElse(null));
+                rec.setMemberId(members.stream()
+                        .filter(m -> finalPType.equals(m.getPersonaType()))
+                        .map(FamilyMember::getId)
+                        .filter(Objects::nonNull)
+                        .findFirst()
+                        .orElse(null));
                 rec.setTitleEn(truncate(String.valueOf(item.getOrDefault("titleEn", "Indoor Smog Shield")), 190));
                 rec.setTitleHi(truncate(String.valueOf(item.getOrDefault("titleHi", "घर के अंदर स्मॉग से बचाव")), 230));
                 rec.setDescriptionEn(truncate(String.valueOf(item.getOrDefault("descriptionEn", "Keep windows sealed and wear N95 outdoors.")), 580));

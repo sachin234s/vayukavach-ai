@@ -40,16 +40,22 @@ export const AuthModal: React.FC<Props> = ({ open, onClose, onAuthenticated }) =
   };
 
   return (
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="auth-modal-title"
+      className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+    >
       <div className="glass-card w-full max-w-md rounded-3xl p-6 text-slate-100">
         <div className="flex items-center justify-between pb-4 border-b border-white/10">
           <div className="flex items-center gap-2.5">
             <KeyRound className="w-5 h-5 text-sky-400" />
-            <h2 className="text-lg font-bold">
+            <h2 id="auth-modal-title" className="text-lg font-bold">
               {mode === 'login' ? 'Sign In to Household' : 'Create Family Shield'}
             </h2>
           </div>
           <button
+            type="button"
             onClick={onClose}
             aria-label="Close auth modal"
             className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-white/5 hover:bg-white/10"

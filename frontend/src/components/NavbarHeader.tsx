@@ -145,6 +145,7 @@ export function NavbarHeader({
 
       <div className="flex flex-wrap items-center gap-2">
         <button
+          type="button"
           onClick={onToggleSenior}
           className={`min-h-[44px] px-3.5 rounded-2xl text-xs font-bold flex items-center gap-1.5 border transition ${
             seniorMode
@@ -170,6 +171,7 @@ export function NavbarHeader({
         </select>
 
         <button
+          type="button"
           onClick={onOpenPrivacy}
           className="min-h-[44px] px-3.5 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center gap-1.5"
         >
@@ -179,6 +181,7 @@ export function NavbarHeader({
 
         {isLoggedIn ? (
           <button
+            type="button"
             onClick={onSignOut}
             className="min-h-[44px] px-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold flex items-center gap-1.5"
           >
@@ -187,6 +190,7 @@ export function NavbarHeader({
           </button>
         ) : (
           <button
+            type="button"
             onClick={onOpenAuth}
             className="min-h-[44px] px-3.5 rounded-2xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/30 text-sky-200 text-xs font-bold flex items-center gap-1.5"
           >

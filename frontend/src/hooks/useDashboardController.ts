@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { SUPPORTED_LANGUAGES, getSpeechLang } from '../i18n';
 import {
@@ -6,28 +6,40 @@ import {
   DashboardTab,
   FamilyMember,
   Language,
-  LocationSearchResult,
   MemberUiPreferences,
   PersonaType,
-  SseAlertPayload
+  SseAlertPayload,
+  TelemetryEvaluateResponse
 } from '../types';
+import { useLocationSearch } from './useLocationSearch';
+import { useToast } from './useToast';
 
-export interface GpsSelection {
-  lat: number;
-  lon: number;
-  label?: string;
+function buildAlertFromEvaluation(
+  alertType: SseAlertPayload['alertType'],
+  res: TelemetryEvaluateResponse
+): SseAlertPayload {
+  return {
+    alertType,
+    aqi: res.aqi,
+    grapStage: res.grapStage,
+    titleEn: res.alertTitleEn,
+    titleHi: res.alertTitleHi,
+    messageEn: res.alertMessageEn,
+    messageHi: res.alertMessageHi,
+    timestamp: new Date().toISOString()
+  };
 }
 
 /**
- * Encapsulates dashboard fetching, SSE real-time alert subscription, geolocation detection,
- * per-member UI state persistence, and household safety workflow handlers.
+ * Coordinates dashboard data loading, real-time SSE alerts, per-member UI persistence,
+ * and household safety/demo interactions.
  */
 export function useDashboardController() {
-  const [data, setData] = useState<DashboardData | null>(null);
-  const [city, setCity] = useState<string>('DELHI');
-  const [gpsCoords, setGpsCoords] = useState<GpsSelection | null>(null);
-  const [gpsAttempted, setGpsAttempted] = useState(() => !('geolocation' in navigator));
+  const { toast, showToast } = useToast();
+  const loc = useLocationSearch(showToast);
+  const { city, setCity, gpsCoords, gpsAttempted } = loc;
 
+  const [data, setData] = useState<DashboardData | null>(null);
   const [activeMemberId, setActiveMemberId] = useState<number | null>(null);
   const [persona, setPersona] = useState<PersonaType>('ALL');
   const [seniorMode, setSeniorMode] = useState(false);
@@ -36,176 +48,76 @@ export function useDashboardController() {
   const [commuteKm, setCommuteKm] = useState(10);
   const [compactMap, setCompactMap] = useState(false);
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<LocationSearchResult[]>([]);
-  const [searchOpen, setSearchOpen] = useState(false);
-
   const [inversionSpike, setInversionSpike] = useState(false);
   const [simulatingMove, setSimulatingMove] = useState(false);
   const [liveAlert, setLiveAlert] = useState<SseAlertPayload | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
-  const toastTimerRef = useRef<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyAction, setBusyAction] = useState(false);
 
-  const showToast = useCallback((msg: string) => {
-    setToast(msg);
-    if (toastTimerRef.current !== null) {
-      window.clearTimeout(toastTimerRef.current);
-    }
-    toastTimerRef.current = window.setTimeout(() => {
-      setToast(null);
-      toastTimerRef.current = null;
-    }, 4500);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current !== null) {
-        window.clearTimeout(toastTimerRef.current);
-      }
-    };
-  }, []);
-
-  const requestCurrentGps = useCallback(
-    (silent = false) => {
-      if (!('geolocation' in navigator)) {
-        queueMicrotask(() => setGpsAttempted(true));
-        if (!silent) showToast('Browser geolocation not available — using city preset.');
-        return;
-      }
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          setGpsCoords({
-            lat: pos.coords.latitude,
-            lon: pos.coords.longitude,
-            label: 'Current GPS Location (~300m Grid)'
-          });
-          setGpsAttempted(true);
-          if (!silent) showToast('Centered on your current GPS location (300m DPDP grid).');
-        },
-        () => {
-          setGpsAttempted(true);
-          if (!silent) showToast('GPS permission unavailable — using default Indian city.');
-        },
-        { enableHighAccuracy: false, timeout: 4000, maximumAge: 180000 }
-      );
-    },
-    [showToast]
-  );
-
-  useEffect(() => {
-    if (!('geolocation' in navigator)) {
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setGpsCoords({
-          lat: pos.coords.latitude,
-          lon: pos.coords.longitude,
-          label: 'Current GPS Location (~300m Grid)'
-        });
-        setGpsAttempted(true);
-      },
-      () => {
-        setGpsAttempted(true);
-      },
-      { enableHighAccuracy: false, timeout: 4000, maximumAge: 180000 }
-    );
-  }, []);
-
-  const loadDashboard = useCallback(
+  const fetchDashboard = useCallback(
     async (
       targetCity: string | undefined,
       targetPersona: PersonaType,
       spike: boolean,
-      coords: GpsSelection | null
-    ) => {
-      try {
-        const res = await api.getDashboard({
-          city: coords ? undefined : targetCity,
-          persona: targetPersona,
-          inversionSpike: spike,
-          lat: coords?.lat ?? null,
-          lon: coords?.lon ?? null,
-          locationLabel: coords?.label ?? null
-        });
-        setData(res);
-        if (coords) {
-          setCity(res.cityKey);
-        }
-      } catch (err) {
-        showToast(err instanceof Error ? err.message : 'Unable to reach VayuKavach API');
-      } finally {
-        setLoading(false);
-      }
+      coords: { lat: number; lon: number; label?: string } | null
+    ): Promise<DashboardData | null> => {
+      return api.getDashboard({
+        city: coords ? undefined : targetCity,
+        persona: targetPersona,
+        inversionSpike: spike,
+        lat: coords?.lat ?? null,
+        lon: coords?.lon ?? null,
+        locationLabel: coords?.label ?? null
+      });
     },
-    [showToast]
+    []
   );
 
-  const reloadCurrentDashboard = useCallback(
-    () => loadDashboard(city, persona, inversionSpike, gpsCoords),
-    [city, persona, inversionSpike, gpsCoords, loadDashboard]
-  );
+  const reloadCurrentDashboard = useCallback(async () => {
+    try {
+      const res = await fetchDashboard(city, persona, inversionSpike, gpsCoords);
+      if (!res) return;
+      setData(res);
+      if (gpsCoords) setCity(res.cityKey);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to reach VayuKavach API');
+    } finally {
+      setLoading(false);
+    }
+  }, [city, persona, inversionSpike, gpsCoords, fetchDashboard, setCity, showToast]);
 
   useEffect(() => {
     if (!gpsAttempted) return;
     let active = true;
     void (async () => {
       try {
-        const res = await api.getDashboard({
-          city: gpsCoords ? undefined : city,
-          persona,
-          inversionSpike,
-          lat: gpsCoords?.lat ?? null,
-          lon: gpsCoords?.lon ?? null,
-          locationLabel: gpsCoords?.label ?? null
-        });
-        if (!active) return;
+        const res = await fetchDashboard(city, persona, inversionSpike, gpsCoords);
+        if (!active || !res) return;
         setData(res);
-        if (gpsCoords) {
-          setCity(res.cityKey);
-        }
+        if (gpsCoords) setCity(res.cityKey);
       } catch (err) {
-        if (active) {
+        if (active)
           showToast(err instanceof Error ? err.message : 'Unable to reach VayuKavach API');
-        }
       } finally {
-        if (active) {
-          setLoading(false);
-        }
+        if (active) setLoading(false);
       }
     })();
     return () => {
       active = false;
     };
-  }, [gpsAttempted, city, persona, inversionSpike, gpsCoords, showToast]);
+  }, [gpsAttempted, city, persona, inversionSpike, gpsCoords, fetchDashboard, setCity, showToast]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('senior-view', seniorMode);
   }, [seniorMode]);
 
   useEffect(() => {
-    if (!searchOpen) return;
-    const timer = window.setTimeout(async () => {
-      try {
-        const res = await api.searchLocations(searchQuery);
-        setSearchResults(res);
-      } catch {
-        setSearchResults([]);
-      }
-    }, 220);
-    return () => window.clearTimeout(timer);
-  }, [searchQuery, searchOpen]);
-
-  useEffect(() => {
     const es = new EventSource(api.sseUrl);
     es.addEventListener('smog-alert', (event) => {
       try {
-        const parsed = JSON.parse((event as MessageEvent).data) as SseAlertPayload;
-        setLiveAlert(parsed);
+        setLiveAlert(JSON.parse((event as MessageEvent).data) as SseAlertPayload);
       } catch {
-        // Ignore heartbeat frames that do not carry JSON payloads.
+        // Ignore SSE keepalive frames without JSON payload.
       }
     });
     return () => es.close();
@@ -226,7 +138,9 @@ export function useDashboardController() {
       try {
         const updated = await api.updateMemberPreferences(memberId, payload);
         setData((prev) =>
-          prev ? { ...prev, members: prev.members.map((m) => (m.id === updated.id ? updated : m)) } : prev
+          prev
+            ? { ...prev, members: prev.members.map((m) => (m.id === updated.id ? updated : m)) }
+            : prev
         );
       } catch {
         // Local storage preserves layout state during transient offline windows.
@@ -253,11 +167,9 @@ export function useDashboardController() {
     let prefs = member.uiPreferences;
     try {
       const cached = localStorage.getItem(`vk_member_prefs_${member.id}`);
-      if (cached) {
-        prefs = { ...prefs, ...JSON.parse(cached) };
-      }
+      if (cached) prefs = { ...prefs, ...JSON.parse(cached) };
     } catch {
-      // Fallback cleanly to persisted server preferences.
+      // Fallback cleanly to persisted backend preferences.
     }
 
     const validLang = SUPPORTED_LANGUAGES.some((l) => l.code === prefs.lang) ? prefs.lang : 'en';
@@ -266,9 +178,7 @@ export function useDashboardController() {
     setActiveTab(prefs.activeTab === 'history' ? 'history' : 'live');
     setCommuteKm(typeof prefs.commuteKm === 'number' ? prefs.commuteKm : 10);
     setCompactMap(Boolean(prefs.compactMap));
-    if (prefs.preferredCity && !gpsCoords) {
-      setCity(prefs.preferredCity);
-    }
+    if (prefs.preferredCity && !gpsCoords) setCity(prefs.preferredCity);
     showToast(`Loaded ${member.displayName}'s personalized UI layout & state.`);
   };
 
@@ -309,17 +219,9 @@ export function useDashboardController() {
         simulateInversionSpike: false,
         focusPersona: persona
       });
-      setLiveAlert({
-        alertType: 'MOVING_INTERCEPTION',
-        aqi: res.aqi,
-        grapStage: res.grapStage,
-        titleEn: res.alertTitleEn,
-        titleHi: res.alertTitleHi,
-        messageEn: res.alertMessageEn,
-        messageHi: res.alertMessageHi,
-        timestamp: new Date().toISOString()
-      });
-      await loadDashboard(city, persona, false, gpsCoords);
+      setLiveAlert(buildAlertFromEvaluation('MOVING_INTERCEPTION', res));
+      const updated = await fetchDashboard(city, persona, false, gpsCoords);
+      if (updated) setData(updated);
     });
   };
 
@@ -337,17 +239,9 @@ export function useDashboardController() {
         simulateInversionSpike: true,
         focusPersona: persona
       });
-      setLiveAlert({
-        alertType: 'INVERSION_SPIKE',
-        aqi: res.aqi,
-        grapStage: res.grapStage,
-        titleEn: res.alertTitleEn,
-        titleHi: res.alertTitleHi,
-        messageEn: res.alertMessageEn,
-        messageHi: res.alertMessageHi,
-        timestamp: new Date().toISOString()
-      });
-      await loadDashboard(city, persona, true, gpsCoords);
+      setLiveAlert(buildAlertFromEvaluation('INVERSION_SPIKE', res));
+      const updated = await fetchDashboard(city, persona, true, gpsCoords);
+      if (updated) setData(updated);
     });
   };
 
@@ -356,8 +250,7 @@ export function useDashboardController() {
     setInversionSpike(false);
     setLiveAlert(null);
     void runBusy(async () => {
-      const res = await api.resetDemo(city);
-      setData(res);
+      setData(await api.resetDemo(city));
       showToast('Demo simulation reset to baseline.');
     });
   };
@@ -370,13 +263,13 @@ export function useDashboardController() {
       await reloadCurrentDashboard();
     });
 
-  const refreshActions = () => {
-    if (!data) return Promise.resolve();
-    return runBusy(async () => {
-      await api.refreshActions(data.cityKey, persona);
-      await reloadCurrentDashboard();
-    });
-  };
+  const refreshActions = () =>
+    !data
+      ? Promise.resolve()
+      : runBusy(async () => {
+          await api.refreshActions(data.cityKey, persona);
+          await reloadCurrentDashboard();
+        });
 
   const recordCheckin = (mood: 'FRESH' | 'MILD_IRRITATION' | 'BREATHLESS') => {
     if (!data) return;
@@ -419,10 +312,7 @@ export function useDashboardController() {
     data,
     loading,
     busyAction,
-    city,
-    setCity,
-    gpsCoords,
-    setGpsCoords,
+    ...loc,
     activeMemberId,
     persona,
     seniorMode,
@@ -435,11 +325,6 @@ export function useDashboardController() {
     setCommuteKm,
     compactMap,
     setCompactMap,
-    searchQuery,
-    setSearchQuery,
-    searchResults,
-    searchOpen,
-    setSearchOpen,
     inversionSpike,
     setInversionSpike,
     simulatingMove,
@@ -447,7 +332,6 @@ export function useDashboardController() {
     liveAlert,
     setLiveAlert,
     toast,
-    requestCurrentGps,
     reloadCurrentDashboard,
     persistMemberState,
     selectFamilyMember,

@@ -8,10 +8,15 @@ import com.vayukavach.service.HouseholdContextService;
 import com.vayukavach.service.SseAlertService;
 import com.vayukavach.service.TelemetryService;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.Map;
@@ -37,7 +42,9 @@ public class TelemetryController {
     }
 
     @PostMapping("/telemetry/evaluate")
-    public ResponseEntity<?> evaluate(@RequestBody TelemetryEvaluateRequest request, HttpServletRequest httpReq) {
+    public ResponseEntity<?> evaluate(
+            @Valid @RequestBody TelemetryEvaluateRequest request,
+            HttpServletRequest httpReq) {
         if (!rateLimitService.tryConsume(httpReq.getRemoteAddr())) {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                     .body(Map.of("error", "Rate limit exceeded on telemetry/GenAI evaluation. Please wait a moment."));

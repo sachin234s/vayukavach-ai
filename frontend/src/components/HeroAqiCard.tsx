@@ -29,7 +29,9 @@ export function HeroAqiCard({ status, pollutants, lang }: Props) {
             }}
           >
             <span className="text-3xl font-extrabold tracking-tight text-white">{status.aqi}</span>
-            <span className="text-[11px] uppercase tracking-wider text-slate-300 font-semibold">CPCB AQI</span>
+            <span className="text-[11px] uppercase tracking-wider text-slate-300 font-semibold">
+              CPCB AQI
+            </span>
           </div>
 
           <div className="space-y-2">
@@ -47,7 +49,9 @@ export function HeroAqiCard({ status, pollutants, lang }: Props) {
               )}
             </div>
 
-            <p className="text-sm sm:text-base font-semibold text-white leading-snug max-w-md">{cpcb.verdict}</p>
+            <p className="text-sm sm:text-base font-semibold text-white leading-snug max-w-md">
+              {cpcb.verdict}
+            </p>
 
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
               <Clock className="w-4 h-4 shrink-0" />
