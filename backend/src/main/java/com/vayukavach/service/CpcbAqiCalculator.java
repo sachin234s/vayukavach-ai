@@ -89,10 +89,10 @@ public class CpcbAqiCalculator {
         String grapAdvisoryEn;
         String grapAdvisoryHi;
 
-        if (clamped >= 450) {
+        if (clamped >= 451) {
             grapStage = "STAGE_IV";
-            grapAdvisoryEn = "GRAP Stage IV (Severe+): Truck entry banned, schools shift online, indoor shelter advised.";
-            grapAdvisoryHi = "GRAP चरण IV (अति गंभीर): भारी वाहन बंद, स्कूल ऑनलाइन, घर के अंदर रहें।";
+            grapAdvisoryEn = "GRAP Stage IV (Severe+, AQI > 450): Truck entry banned, schools shift online, indoor shelter advised.";
+            grapAdvisoryHi = "GRAP चरण IV (अति गंभीर, AQI > 450): भारी वाहन बंद, स्कूल ऑनलाइन, घर के अंदर रहें।";
         } else if (clamped >= 401) {
             grapStage = "STAGE_III";
             grapAdvisoryEn = "GRAP Stage III (Severe): Non-essential construction & BS-III/IV vehicles restricted.";
@@ -185,5 +185,46 @@ public class CpcbAqiCalculator {
             ));
         }
         return list;
+    }
+
+    /**
+     * Official CPCB NAQI inverse interpolation for PM2.5 (24-hr avg, ug/m3):
+     * 0-50 -> 0-30, 51-100 -> 30-60, 101-200 -> 60-90, 201-300 -> 90-120, 301-400 -> 120-250, 401-500 -> 250-380.
+     */
+    public double estimatePm25ForAqi(int aqi) {
+        return interpolateConcentration(aqi, new double[][]{
+                {0, 50, 0, 30},
+                {50, 100, 30, 60},
+                {100, 200, 60, 90},
+                {200, 300, 90, 120},
+                {300, 400, 120, 250},
+                {400, 500, 250, 380}
+        });
+    }
+
+    /**
+     * Official CPCB NAQI inverse interpolation for PM10 (24-hr avg, ug/m3):
+     * 0-50 -> 0-50, 51-100 -> 50-100, 101-200 -> 100-250, 201-300 -> 250-350, 301-400 -> 350-430, 401-500 -> 430-550.
+     */
+    public double estimatePm10ForAqi(int aqi) {
+        return interpolateConcentration(aqi, new double[][]{
+                {0, 50, 0, 50},
+                {50, 100, 50, 100},
+                {100, 200, 100, 250},
+                {200, 300, 250, 350},
+                {300, 400, 350, 430},
+                {400, 500, 430, 550}
+        });
+    }
+
+    private double interpolateConcentration(int aqi, double[][] bands) {
+        int clamped = Math.max(0, Math.min(500, aqi));
+        for (double[] b : bands) {
+            if (clamped <= b[1]) {
+                double ratio = (clamped - b[0]) / (b[1] - b[0]);
+                return Math.round((b[2] + ratio * (b[3] - b[2])) * 10.0) / 10.0;
+            }
+        }
+        return bands[bands.length - 1][3];
     }
 }

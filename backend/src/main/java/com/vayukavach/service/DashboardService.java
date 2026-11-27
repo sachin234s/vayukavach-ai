@@ -119,12 +119,14 @@ public class DashboardService {
         }
 
         CpcbStatusDto status = cpcbCalculator.evaluateStatus(baseAqi, personaFilter, inversionSpike);
+        double matchedPm25 = cpcbCalculator.estimatePm25ForAqi(status.aqi());
+        double matchedPm10 = cpcbCalculator.estimatePm10ForAqi(status.aqi());
         PollutantsDto pollutants = primary != null
                 ? new PollutantsDto(
-                        inversionSpike ? Math.round(primary.getPm25() * 1.35) : Math.round(baseAqi * 0.56),
-                        inversionSpike ? Math.round(primary.getPm10() * 1.3) : Math.round(baseAqi * 0.98),
+                        matchedPm25,
+                        matchedPm10,
                         primary.getNo2(), primary.getSo2(), primary.getCo(), primary.getO3())
-                : new PollutantsDto(95, 180, 45, 14, 1.5, 42);
+                : new PollutantsDto(matchedPm25, matchedPm10, 45, 14, 1.5, 42);
 
         WeatherDto weather = locationWeatherService.getCurrentWeather(cityKey, snapped.fuzzedLat(), snapped.fuzzedLon(), status.aqi());
 

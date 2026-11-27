@@ -244,7 +244,7 @@ public class LocationWeatherService {
                     peakAqi,
                     st.category(),
                     st.colorHex(),
-                    Math.round((avgAqi * 0.56) * 10.0) / 10.0,
+                    cpcbCalculator.estimatePm25ForAqi(avgAqi),
                     Math.round((weather.temperatureC() + (i % 3 - 1) * 1.1) * 10.0) / 10.0,
                     Math.min(95, Math.max(32, weather.humidityPercent() + (i % 4 - 2) * 3)),
                     dailySaved,

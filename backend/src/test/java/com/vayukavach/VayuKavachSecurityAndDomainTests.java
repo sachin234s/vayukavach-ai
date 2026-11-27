@@ -72,9 +72,17 @@ class VayuKavachSecurityAndDomainTests {
         assertThat(veryPoor.grapStage()).isEqualTo("STAGE_II");
         assertThat(veryPoor.trafficLight()).isEqualTo("AVOID");
 
+        CpcbStatusDto stageThreeBoundary = calc.evaluateStatus(450, "ALL", false);
+        assertThat(stageThreeBoundary.grapStage()).isEqualTo("STAGE_III");
+
         CpcbStatusDto severePlus = calc.evaluateStatus(462, "ALL", true);
         assertThat(severePlus.category()).isEqualTo("Severe");
         assertThat(severePlus.grapStage()).isEqualTo("STAGE_IV");
+
+        // CPCB NAQI PM2.5 breakpoint consistency (301-400 -> 121-250 ug/m3; 101-200 -> 61-90 ug/m3)
+        assertThat(calc.estimatePm25ForAqi(386)).isBetween(121.0, 250.0);
+        assertThat(calc.estimatePm25ForAqi(178)).isBetween(61.0, 90.0);
+        assertThat(calc.estimatePm10ForAqi(386)).isBetween(351.0, 430.0);
     }
 
     @Test

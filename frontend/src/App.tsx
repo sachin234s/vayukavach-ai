@@ -1008,12 +1008,12 @@ export function App() {
                 <div className="mt-5 pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap gap-2">
                     {[
-                      { k: 'PM2.5', v: `${Math.round(data.pollutants.pm25)}` },
-                      { k: 'PM10', v: `${Math.round(data.pollutants.pm10)}` },
-                      { k: 'NO2', v: `${Math.round(data.pollutants.no2)}` },
-                      { k: 'SO2', v: `${Math.round(data.pollutants.so2)}` },
-                      { k: 'CO', v: `${data.pollutants.co.toFixed(1)}` },
-                      { k: 'O3', v: `${Math.round(data.pollutants.o3)}` }
+                      { k: 'PM2.5', v: `${Math.round(data.pollutants.pm25)} µg/m³` },
+                      { k: 'PM10', v: `${Math.round(data.pollutants.pm10)} µg/m³` },
+                      { k: 'NO2', v: `${Math.round(data.pollutants.no2)} µg/m³` },
+                      { k: 'SO2', v: `${Math.round(data.pollutants.so2)} µg/m³` },
+                      { k: 'CO', v: `${data.pollutants.co.toFixed(1)} mg/m³` },
+                      { k: 'O3', v: `${Math.round(data.pollutants.o3)} µg/m³` }
                     ].map((p) => (
                       <span
                         key={p.k}

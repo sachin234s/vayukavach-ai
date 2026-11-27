@@ -153,7 +153,7 @@ public class HouseholdContextService implements CommandLineRunner {
         a1.setPriority(1);
         a1.setEstimatedPm25SavedUg(42.0);
         a1.setEstimatedCo2SavedG(0.0);
-        a1.setGrapStage("STAGE_III");
+        a1.setGrapStage("STAGE_II");
         a1.setTriggerReason("Morning Thermal Inversion (AQI 386)");
         actionRepository.save(a1);
 
@@ -169,7 +169,7 @@ public class HouseholdContextService implements CommandLineRunner {
         a2.setPriority(2);
         a2.setEstimatedPm25SavedUg(68.5);
         a2.setEstimatedCo2SavedG(1420.0);
-        a2.setGrapStage("STAGE_III");
+        a2.setGrapStage("STAGE_II");
         a2.setTriggerReason("Traffic Bottleneck NO2 + PM2.5 Spike");
         actionRepository.save(a2);
 
@@ -185,7 +185,7 @@ public class HouseholdContextService implements CommandLineRunner {
         a3.setPriority(3);
         a3.setEstimatedPm25SavedUg(31.0);
         a3.setEstimatedCo2SavedG(0.0);
-        a3.setGrapStage("STAGE_III");
+        a3.setGrapStage("STAGE_II");
         a3.setTriggerReason("Indoor PM2.5 Resuspension Control");
         actionRepository.save(a3);
 
@@ -220,8 +220,8 @@ public class HouseholdContextService implements CommandLineRunner {
         t.setFuzzedLon(77.316);
         t.setCityKey("DELHI");
         t.setAqi(386);
-        t.setPm25(224.0);
-        t.setGrapStage("STAGE_III");
+        t.setPm25(231.8);
+        t.setGrapStage("STAGE_II");
         telemetryLogRepository.save(t);
 
         return h;
