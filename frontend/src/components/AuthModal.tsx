@@ -71,6 +71,7 @@ export const AuthModal: React.FC<Props> = ({ open, onClose, onAuthenticated }) =
             <>
               <input
                 required
+                aria-label="Your name"
                 placeholder="Your Name (e.g. Ananya Verma)"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
@@ -78,12 +79,14 @@ export const AuthModal: React.FC<Props> = ({ open, onClose, onAuthenticated }) =
               />
               <input
                 required
+                aria-label="Family name"
                 placeholder="Family Name (e.g. Verma Household)"
                 value={familyName}
                 onChange={(e) => setFamilyName(e.target.value)}
                 className="w-full min-h-[48px] px-4 rounded-2xl bg-slate-900 border border-white/10 text-sm"
               />
               <select
+                aria-label="Home city"
                 value={cityKey}
                 onChange={(e) => setCityKey(e.target.value)}
                 className="w-full min-h-[48px] px-4 rounded-2xl bg-slate-900 border border-white/10 text-sm"
@@ -100,6 +103,7 @@ export const AuthModal: React.FC<Props> = ({ open, onClose, onAuthenticated }) =
           <input
             type="email"
             required
+            aria-label="Email address"
             placeholder="Email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -109,6 +113,7 @@ export const AuthModal: React.FC<Props> = ({ open, onClose, onAuthenticated }) =
             type="password"
             required
             minLength={6}
+            aria-label="Password"
             placeholder="Password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}

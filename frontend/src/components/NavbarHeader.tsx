@@ -93,11 +93,14 @@ export function NavbarHeader({
               onFocus={onSearchFocus}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder={ui.searchPlaceholder}
+              aria-label="Search city or locality"
+              aria-expanded={searchOpen}
               className="w-full bg-transparent text-xs sm:text-sm text-white placeholder:text-slate-400 focus:outline-none"
             />
             <button
               type="button"
               onClick={onRequestGps}
+              aria-label="Use my current GPS location"
               title="Use my current GPS location"
               className="p-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-300 shrink-0"
             >

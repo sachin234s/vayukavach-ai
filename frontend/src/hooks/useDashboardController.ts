@@ -112,6 +112,10 @@ export function useDashboardController() {
   }, [seniorMode]);
 
   useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  useEffect(() => {
     const es = new EventSource(api.sseUrl);
     es.addEventListener('smog-alert', (event) => {
       try {

@@ -178,6 +178,7 @@ export const FamilyModeModal: React.FC<Props> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <input
               required
+              aria-label="Member display name"
               placeholder="Name (e.g. Nani Ji)"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
@@ -188,12 +189,14 @@ export const FamilyModeModal: React.FC<Props> = ({
               required
               min={1}
               max={110}
+              aria-label="Member age"
               value={age}
               onChange={(e) => setAge(Number(e.target.value))}
               placeholder="Age"
               className="min-h-[48px] px-3.5 rounded-2xl bg-slate-900 border border-white/10 text-sm"
             />
             <select
+              aria-label="Member persona type"
               value={personaType}
               onChange={(e) => {
                 const next = e.target.value as 'KID' | 'ADULT' | 'SENIOR';
@@ -209,6 +212,7 @@ export const FamilyModeModal: React.FC<Props> = ({
           </div>
 
           <input
+            aria-label="Health sensitivity notes"
             placeholder="Health Sensitivity (e.g. Mild Asthma, Pollen Allergy — AES-256 Encrypted)"
             value={healthConditions}
             onChange={(e) => setHealthConditions(e.target.value)}

@@ -205,6 +205,8 @@ export const LeafletMap: React.FC<Props> = ({
 
   return (
     <div
+      role="region"
+      aria-label="Interactive Safe Corridor and Pollution Hotspot Map"
       className={`relative w-full ${compact ? 'h-48' : 'h-64 sm:h-72'} rounded-2xl overflow-hidden border border-white/10 transition-all`}
     >
       <div ref={containerRef} className="w-full h-full z-0" />

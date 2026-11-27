@@ -48,6 +48,12 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-[#0B0F17] text-slate-100 pb-24">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[1100] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-sky-500 focus:text-slate-950 focus:font-bold focus:text-xs"
+      >
+        Skip to main content
+      </a>
       <div
         className="pointer-events-none fixed inset-x-0 top-0 h-80 opacity-25 blur-3xl transition-colors duration-700"
         style={{
@@ -160,17 +166,19 @@ export function App() {
         )}
 
         {ctrl.activeTab === 'history' ? (
-          <HistoryOutlookView
-            resolvedLocationLabel={data.resolvedLocationLabel}
-            pm25SavedTotalUg={data.pm25SavedTotalUg}
-            history7d={data.history7d}
-            futureOutlook3d={data.futureOutlook3d}
-            targetAudienceLabel={activeMember ? activeMember.displayName : data.familyName}
-            lang={ctrl.lang}
-            onSpeak={ctrl.speakCard}
-          />
+          <div id="main-content">
+            <HistoryOutlookView
+              resolvedLocationLabel={data.resolvedLocationLabel}
+              pm25SavedTotalUg={data.pm25SavedTotalUg}
+              history7d={data.history7d}
+              futureOutlook3d={data.futureOutlook3d}
+              targetAudienceLabel={activeMember ? activeMember.displayName : data.familyName}
+              lang={ctrl.lang}
+              onSpeak={ctrl.speakCard}
+            />
+          </div>
         ) : (
-          <main className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <main id="main-content" className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             <section className="lg:col-span-7 space-y-5">
               <HeroAqiCard status={data.status} pollutants={data.pollutants} lang={ctrl.lang} />
               <Forecast12hCard
@@ -254,7 +262,11 @@ export function App() {
       </div>
 
       {ctrl.toast && (
-        <div className="fixed top-5 right-5 z-[900] max-w-sm px-4 py-3 rounded-2xl bg-slate-900/95 border border-emerald-400/40 text-xs font-semibold text-emerald-200 shadow-2xl">
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-5 right-5 z-[900] max-w-sm px-4 py-3 rounded-2xl bg-slate-900/95 border border-emerald-400/40 text-xs font-semibold text-emerald-200 shadow-2xl"
+        >
           {ctrl.toast}
         </div>
       )}

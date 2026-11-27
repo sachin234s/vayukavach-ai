@@ -31,10 +31,6 @@ public class RateLimitService {
         }
         String key = "rl:" + (clientKey == null ? "unknown" : clientKey);
         AtomicInteger counter = cache.get(key, AtomicInteger::new);
-        if (counter == null) {
-            counter = new AtomicInteger(0);
-            cache.put(key, counter);
-        }
-        return counter.incrementAndGet() <= maxRequestsPerMinute;
+        return counter == null || counter.incrementAndGet() <= maxRequestsPerMinute;
     }
 }

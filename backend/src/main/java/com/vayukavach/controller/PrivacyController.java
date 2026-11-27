@@ -5,6 +5,7 @@ import com.vayukavach.dto.AuthDtos.PrivacySettingsRequest;
 import com.vayukavach.security.PromptSanitizer;
 import com.vayukavach.service.HouseholdContextService;
 import com.vayukavach.service.PrivacyVaultService;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -54,6 +55,7 @@ public class PrivacyController {
     public ResponseEntity<Map<String, Object>> exportData() {
         Map<String, Object> payload = privacyVaultService.exportHouseholdData();
         return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=vayukavach-dpdp-export.json")
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(payload);

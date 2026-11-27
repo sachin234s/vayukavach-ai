@@ -3,6 +3,8 @@ package com.vayukavach.security;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vayukavach.config.CacheConfig;
 import com.vayukavach.domain.FamilyMember;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Component;
@@ -19,6 +21,8 @@ import java.util.regex.Pattern;
  */
 @Component
 public class PromptSanitizer {
+
+    private static final Logger log = LoggerFactory.getLogger(PromptSanitizer.class);
 
     private static final Pattern EMAIL_PATTERN = Pattern.compile("[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}");
     private static final Pattern PHONE_PATTERN = Pattern.compile("(\\+?91[-\\s]?)?[6-9]\\d{9}");
@@ -100,13 +104,14 @@ public class PromptSanitizer {
         }
     }
 
-    @SuppressWarnings("unchecked")
     public Map<String, Object> getLatestSanitizedPayload(Long householdId) {
         Cache cache = cacheManager.getCache(CacheConfig.CACHE_SANITIZED_PROMPTS);
         if (cache != null && householdId != null) {
             Cache.ValueWrapper wrapper = cache.get(householdId);
-            if (wrapper != null && wrapper.get() instanceof Map<?, ?> map) {
-                return (Map<String, Object>) map;
+            if (wrapper != null && wrapper.get() instanceof Map<?, ?> rawMap) {
+                Map<String, Object> copy = new LinkedHashMap<>();
+                rawMap.forEach((key, value) -> copy.put(String.valueOf(key), value));
+                return copy;
             }
         }
         Map<String, Object> empty = new LinkedHashMap<>();
@@ -126,6 +131,7 @@ public class PromptSanitizer {
         try {
             return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(payload);
         } catch (Exception e) {
+            log.warn("Unable to serialize sanitized prompt preview: {}", e.getMessage());
             return "{}";
         }
     }

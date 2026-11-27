@@ -20,5 +20,11 @@
         <module name="SimplifyBooleanExpression"/>
         <module name="SimplifyBooleanReturn"/>
         <module name="EqualsHashCode"/>
+        <module name="MethodLength">
+            <property name="max" value="80"/>
+        </module>
+        <module name="CyclomaticComplexity">
+            <property name="max" value="14"/>
+        </module>
     </module>
 </module>

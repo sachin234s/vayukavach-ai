@@ -15,7 +15,11 @@ export function SseAlertBanner({ alert, lang, onDismiss }: Props) {
   const copy = translateAlert(alert, lang);
 
   return (
-    <div className="rounded-2xl p-4 bg-gradient-to-r from-rose-600/30 via-orange-600/25 to-amber-500/20 border border-rose-400/40 flex flex-wrap items-center justify-between gap-3">
+    <div
+      role="alert"
+      aria-live="assertive"
+      className="rounded-2xl p-4 bg-gradient-to-r from-rose-600/30 via-orange-600/25 to-amber-500/20 border border-rose-400/40 flex flex-wrap items-center justify-between gap-3"
+    >
       <div className="flex items-start gap-3">
         <AlertTriangle className="w-6 h-6 text-amber-300 shrink-0 mt-0.5" />
         <div>
