@@ -1,111 +1,125 @@
 # VayuKavach AI — Indian Urban Smog & Air Quality Assistant (Free-Cloud Ready)
 
-**VayuKavach AI** is a production-ready, **zero-cost cloud deployable** air quality and respiratory shield built with **Java 21 (Spring Boot 3.4)** and **React 18 (TypeScript + Vite + Tailwind CSS)**. Designed for multi-generational Indian households across **Delhi (Anand Vihar)**, **Bengaluru (Silk Board / Kengeri)**, **Mumbai (BKC)**, **Kolkata (Ballygunge)**, and **Pune (Shivajinagar)**, it combines **CPCB NAQI** telemetry, **GRAP Stage I–IV** advisories, **DPDP Act** privacy protections, and **Gemini GenAI** (with 100% deterministic offline/keyless fallback).
+**VayuKavach AI** is a production-ready, **zero-cost cloud deployable** air quality and respiratory protection platform built with **Java 21 (Spring Boot 3.4.2)** and **React 18 (TypeScript + Vite + Tailwind CSS)**. Designed for multi-generational Indian households, it combines **CPCB NAQI** telemetry, **GRAP Stage I–IV** advisories, live GPS & location search, **DPDP Act** privacy protections, **Family Mode** per-member UI persistence, and **Gemini GenAI** (with 100% deterministic keyless fallback).
 
 ---
 
-## Key Architecture & Features
-
-- **512 MB Free-Tier Container Ready**:
-  - Multi-stage `Dockerfile` using `eclipse-temurin:21-jre-alpine` and low-footprint JVM flags (`-XX:+UseSerialGC -XX:MaxRAMPercentage=75.0 -Xss512k`).
-  - **Dual Deployment Modes**: Unified single-service JAR (`mvn clean package -Pbundle-frontend` or `Dockerfile`) serving both React UI and `/api/**` from one URL, OR split frontend/backend deployment using `VITE_API_BASE_URL` and `ALLOWED_ORIGINS`.
-- **Zero-Cost Database & Cache**:
-  - **PostgreSQL (Neon / Supabase / Render)** via Flyway migrations (`V1__init.sql`, `V2__seed_demo.sql`) with automatic `DATABASE_URL` (`postgres://` / `postgresql://`) -> `jdbc:postgresql://` translation and **indexed bounding-box + Haversine SQL distance queries** (no `postgis` extension required).
-  - **Caffeine In-Memory Cache** (5-min TTL) for ephemeral GPS movement vectors and per-IP GenAI rate limiting (zero paid Redis required).
-  - Zero-config embedded **H2 (PostgreSQL compatibility mode)** fallback when `DATABASE_URL` is omitted locally.
-- **DPDP Act Privacy by Design**:
-  - **300m Grid Fuzzing**: Raw GPS coordinates are snapped to a ~300m grid (`GeoHashUtil`) before persisting `telemetry_logs`; exact vectors live in Caffeine RAM for max 5 minutes.
-  - **AES-256-GCM Field-Level Encryption**: Sensitive family health conditions are encrypted at rest via `AesGcmAttributeConverter`.
-  - **PII-Stripping `PromptSanitizer`**: Strips names, emails, phone numbers, and exact coordinates before calling Gemini AI.
-  - **DPDP Privacy & Data Vault Modal**: Toggle location tracking, inspect the exact anonymized JSON sent to Gemini, export household JSON, or execute **1-Click Hard Delete ("Forget My Family Data")**.
-- **Multi-Generational Accessibility**:
-  - **3-Second Glanceability Hero Card**: Current CPCB AQI & Status Pill, Plain-Language Safety Verdict, and Next Safe Outdoor Window.
-  - **Senior / Easy View Toggle**: Scales base font +25%, converts 12-hour forecast charts into **GO / WAIT / AVOID** badges, and supports **1-Tap Hindi/English (`EN | हिं`)** + **Web Speech API Read Aloud**.
-- **Instant Zero-Login Demo Mode**:
-  - Automatically loads the pre-seeded **Sharma Family (Demo)** household with live **Demo Simulator** triggers (*Simulate Moving into Smog Hotspot* + *Simulate 7 PM Inversion Spike*) pushing real-time alerts over **SSE (`/api/v1/stream/alerts`)**.
+## 1. Chosen Vertical
+- **Vertical:** **ClimateTech, Public Health & Civic Resilience (India Urban Air Quality)**
+- **Target Audience:** Multi-generational Indian households (children, daily office commuters, and senior citizens with respiratory sensitivities) navigating winter smog across Indian metros (**Delhi-NCR**, **Bengaluru**, **Mumbai**, **Kolkata**, **Pune**, and any searched location).
 
 ---
 
-## Option A: Fastest Free Cloud Deployment (1 Unified Service)
+## 2. Approach & Core Logic
 
-Deploy both frontend and backend from a **single free URL** using Neon.tech Free Postgres + Render (or Koyeb / Railway / Fly.io).
+1. **Strict Indian CPCB NAQI & GRAP Engine (`CpcbAqiCalculator`):**
+   - Evaluates air quality strictly on India's **CPCB 0–500 scale**: `0–50` Good, `51–100` Satisfactory, `101–200` Moderately Polluted, `201–300` Poor, `301–400` Very Poor, and `401–500` Severe.
+   - Automatically triggers **GRAP Stages I–IV** (`201+`, `301+`, `401+`, `450+`) and computes a 12-hour thermal-inversion curve (solar mixing midday vs. morning/evening boundary-layer trapping) to identify the **Next Safe Outdoor Window**.
+2. **Geospatial Interception & Pure-SQL Spatial Queries (`GeoHashUtil` + `AqiHotspotRepository`):**
+   - **No PostGIS required:** Uses an indexed bounding-box pre-filter (`lat BETWEEN ... AND lon BETWEEN ...`) combined with pure SQL Haversine trigonometry (`6371.0 * ACOS(LEAST(1.0, GREATEST(-1.0, ...)))`) compatible with Neon/Render PostgreSQL and H2.
+   - **Use Case 1 (Moving User):** Evaluates speed/heading (`POST /api/v1/telemetry/evaluate`), detects `>250 AQI` hotspots within a forward cone/1.8 km, recommends a buffered Green Corridor, and pushes a real-time **SSE alert** (`/api/v1/stream/alerts`).
+   - **Use Case 2 (Static Predictive Spike):** Projects 1–4 hour evening inversion spikes and pre-emptively pushes indoor protection checklists before indoor AQI degrades.
+   - **Use Case 3 (Adaptive Action & Impact Tracking):** Marking actions `COMPLETED` (`PATCH /api/v1/actions/{id}/status`) recalculates **PM2.5 Avoided (µg)** and **CO2 Saved (kg)**, while `😐` / `😷` wellness check-ins (`POST /api/v1/wellness/checkin`) adapt future recommendations.
+3. **Privacy-First GenAI Pipeline (`PromptSanitizer` + `GeminiGenAiService`):**
+   - Strips PII (names, emails, phones, raw coordinates) before calling **Gemini (`gemini-2.5-flash`)** with structured JSON output (`responseMimeType: "application/json"`).
+   - If `GEMINI_API_KEY` is absent or rate-limited, seamlessly falls back to `IndianSmogRuleEngine` (bilingual English + Hindi remedies: wet-mopping, damp-cloth door draft-stoppers, kitchen exhaust during tadka, steam/saline rinse, N95 fit checks, AC Metro switches).
+4. **Live Weather, Location Search & 7-Day/3-Day Forecasting (`LocationWeatherService`):**
+   - Defaults to browser GPS (snapped to a ~300m DPDP grid) and supports global/Indian search via keyless **Open-Meteo Geocoding & Weather APIs** (cached 5 minutes in Caffeine) with seasonal Indian fallback.
+   - Computes a **7-Day History** breakdown and **3-Day Future Outlook** with proactive bilingual recommendations.
+5. **Family Mode Per-Member State (`FamilyMemberController` + `V3__family_ui_state.sql`):**
+   - Households can add/remove members with AES-256-GCM encrypted health sensitivities; each member stores their own UI layout & state (`seniorMode`, `lang`, `activeTab`, `commuteKm`, `compactMap`, `preferredCity`) in PostgreSQL (`ui_preferences_json`) and `localStorage`.
 
-### 1. Create a Free PostgreSQL Database on Neon.tech
-1. Sign in to [neon.tech](https://neon.tech) and create a free project (e.g., region `Singapore` or `Mumbai`).
-2. Copy the PostgreSQL connection string (`postgresql://user:password@ep-...neon.tech/neondb?sslmode=require`).
+---
 
-### 2. Deploy on Render (Free Tier Web Service)
-1. Push this repository to GitHub.
-2. In Render Dashboard -> **New +** -> **Web Service** (or **Blueprint** using the included `render.yaml`).
-3. Set Runtime to **Docker** (uses root `./Dockerfile`, Plan: **Free**).
-4. Configure these Environment Variables:
+## 3. How the Solution Works (Architecture Flow)
 
-| Variable | Required | Value / Notes |
+```text
+React 18 UI (TypeScript + Tailwind + Leaflet OSM)
+   ├── Auto GPS / Location Search / Glossy Weather Header
+   ├── 3-Zone Live Shield  <──SSE──  /api/v1/stream/alerts
+   ├── 7-Day History & 3-Day Outlook Tab
+   ├── Family Mode (Per-Member Layout & AES-256 Health Profiles)
+   └── DPDP Privacy Vault (Prompt Inspector, JSON Export, Forget Me)
+            │
+            ▼  REST + Stateless JWT + Per-IP Rate Limiter
+Spring Boot 3.4.2 (Java 21, 512 MB Container Optimized)
+   ├── Caffeine RAM Cache (5-min Ephemeral GPS Vectors, Weather, Rate Limits)
+   ├── PromptSanitizer ──► Gemini 2.5 Flash (or IndianSmogRuleEngine fallback)
+   └── JPA + Flyway (V1–V3) ──► Neon PostgreSQL (or H2 PostgreSQL-mode locally)
+```
+
+---
+
+## 4. Assumptions Made
+
+- **Keyless Operation by Default:** If `GEMINI_API_KEY` or `WAQI_API_KEY` are not supplied, the system uses curated CPCB station baselines and deterministic Indian smog simulation rules so reviewers never encounter blank screens or crashes.
+- **Location Privacy Granularity:** Raw GPS coordinates are never stored in PostgreSQL; snapping to a ~300m grid (`~0.0027°`) provides sufficient hyperlocal accuracy for neighborhood smog interception while preventing exact home-address tracking.
+- **Historical & Weather Baselines:** Live weather and location search use keyless **Open-Meteo** APIs with 5-minute Caffeine caching and deterministic Indian seasonal fallbacks when offline; the 7-day history combines current station dynamics with household exposure logs for immediate demo clarity.
+- **Single-Container Free Tier Budget:** Production JVM flags target **512 MB RAM** containers (`-XX:MaxRAMPercentage=55.0 -XX:MaxMetaspaceSize=128m`), using Caffeine in-memory cache instead of an external Redis instance.
+- **Browser Capabilities:** Voice readout uses the browser's native **Web Speech API** (`en-IN` / `hi-IN`); geolocation defaults cleanly to curated city presets if the user declines browser GPS permission.
+
+---
+
+## 5. Alignment with Evaluation Focus Areas
+
+| Focus Area | Implementation in VayuKavach AI |
+| --- | --- |
+| **Code Quality** | Clean layered architecture (`controller` -> `service` -> `repository` -> `domain`/`dto`/`security`), strict TypeScript types (`frontend/src/types.ts`), centralized `GlobalExceptionHandler` (no leaked stack traces), and Flyway versioned migrations (`V1`–`V3`). |
+| **Security** | **AES-256-GCM** field encryption (`AesGcmAttributeConverter`), PII-stripping `PromptSanitizer`, stateless **JWT** + BCrypt, `Content-Security-Policy` + `Permissions-Policy` headers, DOM-safe Leaflet popups (`textContent` preventing Stored XSS), per-IP Caffeine rate limiting (`429`), strict `401` post-deletion JWT rejection, and DPDP 1-click **Forget My Family Data**. |
+| **Efficiency** | Multi-stage Alpine `Dockerfile` tuned for 512 MB RAM (~63–71 MB idle JVM heap), Hikari pool capped at 5 connections, Caffeine 5-minute TTL caches eliminating Redis, indexed bounding-box Haversine queries eliminating PostGIS, and Google Maven Central CDN mirror for fast builds. |
+| **Testing** | **14/14 automated JUnit 5 tests** across `VayuKavachSecurityAndDomainTests` (5), `VayuKavachIntegrationTests` (4), and `VayuKavachPenetrationSecurityTests` (5: CSP headers, cross-household IDOR, forgotten-JWT `401`, XSS stripping, `429` brute-force throttling), plus `tsc && vite build`. |
+| **Accessibility** | 3-second glanceability Hero card, `44px–48px` touch targets, **Senior / Easy View** (`+25%` root font scaling + **GO / WAIT / AVOID** badges), **1-tap Hindi/English (`EN \| हिं`)**, **Web Speech API Read Aloud**, and per-member saved UI state. |
+| **Problem Alignment** | Built specifically for Indian urban winter smog (CPCB NAQI, GRAP Stages I–IV, thermal inversion, tadka/wet-mopping/damp-cloth/AC Metro remedies, multi-generational family profiles, and zero-login demo mode). |
+
+---
+
+## 6. Deployment Guide (Zero-Cost Cloud)
+
+### Option A: Fastest Single-Service Deploy (Neon.tech Free Postgres + Render Free Web Service)
+1. **Neon.tech:** Create a free PostgreSQL project (region **Singapore** `ap-southeast-1`) and copy the `postgresql://...?sslmode=require` connection string.
+2. **Render.com:** Click **New + → Blueprint**, connect this repo (reads `render.yaml` with `region: singapore`, `plan: free`, `healthCheckPath: /api/v1/health`).
+3. **Environment Variables:**
+
+| Variable | Required | Notes |
 | --- | --- | --- |
-| `DATABASE_URL` | **Yes (Prod)** | Your Neon/Supabase/Render `postgresql://...` URI |
-| `APP_ENCRYPTION_KEY` | **Yes** | 32+ char secret for AES-256-GCM health record encryption |
-| `JWT_SECRET` | **Yes** | 32+ char secret for JWT signing |
-| `GEMINI_API_KEY` | Optional | Google AI Studio key; omit to run Smart Rule Simulator |
-| `SPRING_PROFILES_ACTIVE` | Recommended | `prod` |
-| `ALLOWED_ORIGINS` | Recommended | Your Render URL (e.g., `https://vayukavach-ai.onrender.com`) |
+| `DATABASE_URL` | **Yes (Prod)** | Neon/Supabase/Render `postgresql://...` URI (`channel_binding` auto-sanitized) |
+| `APP_ENCRYPTION_KEY` | **Yes** | Auto-generated by `render.yaml` (`generateValue: true`) |
+| `JWT_SECRET` | **Yes** | Auto-generated by `render.yaml` (`generateValue: true`) |
+| `GEMINI_API_KEY` | Optional | Google AI Studio key (`GOOGLE_API_KEY` also supported); omit for Smart Rule Simulator |
+| `ALLOWED_ORIGINS` | Recommended | Set to your deployed Render URL (e.g., `https://vayukavach-ai.onrender.com`) |
 
-5. Set Health Check Path to `/api/v1/health` and deploy!
-   *(Same `Dockerfile` deploys identically on **Koyeb**, **Railway**, or **Fly.io**.)*
+*(Keep-alive tip: schedule a free 10-minute `GET` ping to `/api/v1/health` via `cron-job.org` or UptimeRobot so Render's free tier stays warm for reviewers.)*
 
----
-
-## Option B: Split Stack Deployment (Vercel Frontend + Render Backend)
-
-### 1. Backend on Render + Neon Postgres
-- Deploy the backend using the steps in Option A (or build `/backend` directly with Java 21).
-- Set `ALLOWED_ORIGINS=https://your-app.vercel.app`.
-
-### 2. Frontend on Vercel (Free Hobby Tier)
-1. Import the repo in Vercel and set **Root Directory** to `frontend`.
-2. Framework Preset: **Vite** (`npm run build`, output `dist`).
-3. Add Environment Variable:
-   - `VITE_API_BASE_URL=https://your-render-backend.onrender.com`
-4. Deploy.
+### Option B: Split Stack (Vercel Frontend + Render Backend)
+- Deploy `/backend` on Render (`ALLOWED_ORIGINS=https://your-app.vercel.app`) and `/frontend` on Vercel (`Root Directory: frontend`, `VITE_API_BASE_URL=https://your-render-backend.onrender.com`).
 
 ---
 
-## Local Quickstart
+## 7. Local Quickstart & Verification
 
-### Zero-Setup Local Run (H2 + Smart Rule Simulator)
-1. **Backend**:
-   ```bash
-   cd backend
-   mvn spring-boot:run
-   ```
-2. **Frontend** (in a second terminal):
-   ```bash
-   cd frontend
-   npm install
-   npm run dev
-   ```
-   Open `http://localhost:5173`.
+### Zero-Setup Local Run (H2 PostgreSQL-Mode + Smart Rule Simulator)
+```bash
+# Terminal 1 (Backend)
+cd backend && mvn spring-boot:run
 
-### Unified Production JAR Build (Bundles React into Spring Boot)
+# Terminal 2 (Frontend)
+cd frontend && npm install && npm run dev
+```
+
+### Unified Production JAR + Test Suite
 ```bash
 cd backend
 mvn clean package -Pbundle-frontend
-java -XX:+UseSerialGC -XX:MaxRAMPercentage=75.0 -Xss512k -jar target/vayukavach-backend-1.0.0.jar
+java -XX:+UseSerialGC -XX:InitialRAMPercentage=25.0 -XX:MaxRAMPercentage=55.0 -XX:MaxMetaspaceSize=128m -Xss512k -jar target/vayukavach-backend-1.0.0.jar
 ```
 Open `http://localhost:8080`.
 
-### Docker Compose (Local Postgres + Unified Container)
-```bash
-cp .env.example .env
-docker compose up --build
-```
-
 ---
 
-## 2-Minute Shareable Demo Walkthrough
+## 8. 2-Minute Demo Walkthrough
 
-1. **Open the Shared Link (Zero-Login Demo Mode)**: The **Sharma Family (Delhi — Anand Vihar)** loads immediately at AQI 386 (`Very Poor` / `GRAP Stage III`), showing the 3-second Hero Verdict and Next Safe Outdoor Window.
-2. **Switch Cities & Personas**: Click **Bengaluru**, **Mumbai**, **Kolkata**, or **Pune** in the top bar, and toggle between **All**, **Kids**, **Office**, and **Seniors** to see persona-adapted guidance.
-3. **Test Moving Interception (Use Case 1)**: Click **"Simulate Moving into Smog Hotspot"** in the floating bottom pill -> triggers `POST /api/v1/telemetry/evaluate` -> fires a real-time **SSE Alert** and highlights the **Green Corridor vs. Polluted Highway** on the Leaflet map.
-4. **Test 7 PM Inversion Spike (Use Case 2)**: Click **"Simulate 7 PM Inversion Spike"** -> pre-emptively pushes indoor protection remedies (*damp cloth draft-stoppers, wet-mopping, tadka exhaust*).
-5. **Track Impact & Accessibility (Use Case 3)**: Click **"Done ✓"** on a remedy card to watch **PM2.5 Exposure Saved (µg)** and **CO2 Saved** update, tap **😊/😐/😷** wellness check-in, and toggle **Senior View** + **हिं | EN** + **Listen** for Hindi voice readout.
-6. **Verify DPDP Privacy**: Click **DPDP Vault** in the header to inspect the exact anonymized JSON sent to Gemini, export household JSON, or test **Forget My Family Data** (with 1-click **Restore Sharma Demo Family**).
+1. **Zero-Login Demo & Weather:** Open the app to see your current GPS (or **Sharma Family, Delhi**) with the **Glossy Weather Header**, **3-Second CPCB Hero Verdict**, and **OpenStreetMap Safe Corridor Map**.
+2. **Search & Tabs:** Search any Indian locality (e.g., *Indiranagar*, *Dwarka*), then switch to **7-Day History & 3-Day Outlook** to inspect weekly trends and proactive future recommendations.
+3. **Family Mode:** Click **Dada Ji (72)** or **Add / Manage** to add a member and see per-member UI layout & state (`Senior View`, `हिं | EN`, active tab, commute distance) persist automatically.
+4. **Live SSE Simulator:** Click **Simulate Moving into Smog Hotspot** or **Simulate 7 PM Inversion Spike** in the bottom pill to trigger real-time SSE alerts and recalculated action cards.
+5. **DPDP Privacy Vault:** Click **DPDP Vault** to inspect the PII-stripped JSON sent to Gemini, export household JSON, or test **Forget My Family Data** (with 1-click **Restore Sharma Demo Family**).
