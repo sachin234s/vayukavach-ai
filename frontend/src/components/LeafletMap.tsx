@@ -148,14 +148,37 @@ export const LeafletMap: React.FC<Props> = ({
         fillColor: color,
         fillOpacity: 1
       })
-        .bindPopup(
-          `<div style="font-family:sans-serif;color:#0f172a;min-width:170px">
-            <strong>${h.stationName}</strong><br/>
-            <span style="color:${color};font-weight:700">CPCB AQI: ${h.aqi}</span> • PM2.5: ${Math.round(h.pm25)} µg/m³<br/>
-            <small>${h.dominantTrigger}</small><br/>
-            <small style="color:#475569">Grid: ${h.gridId}${h.isHazardPin ? ' • Expires in 4h' : ''}</small>
-          </div>`
-        )
+        .bindPopup(() => {
+          // Construct DOM nodes with textContent to prevent Stored XSS from hazard pin labels
+          const root = document.createElement('div');
+          root.style.fontFamily = 'sans-serif';
+          root.style.color = '#0f172a';
+          root.style.minWidth = '170px';
+
+          const title = document.createElement('strong');
+          title.textContent = h.stationName;
+          root.appendChild(title);
+          root.appendChild(document.createElement('br'));
+
+          const aqiSpan = document.createElement('span');
+          aqiSpan.style.color = color;
+          aqiSpan.style.fontWeight = '700';
+          aqiSpan.textContent = `CPCB AQI: ${h.aqi}`;
+          root.appendChild(aqiSpan);
+          root.appendChild(document.createTextNode(` • PM2.5: ${Math.round(h.pm25)} µg/m³`));
+          root.appendChild(document.createElement('br'));
+
+          const trig = document.createElement('small');
+          trig.textContent = h.dominantTrigger;
+          root.appendChild(trig);
+          root.appendChild(document.createElement('br'));
+
+          const meta = document.createElement('small');
+          meta.style.color = '#475569';
+          meta.textContent = `Grid: ${h.gridId}${h.isHazardPin ? ' • Expires in 4h' : ''}`;
+          root.appendChild(meta);
+          return root;
+        })
         .addTo(group);
     });
 

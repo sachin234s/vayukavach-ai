@@ -5,7 +5,9 @@ import com.vayukavach.config.JwtService;
 import com.vayukavach.domain.*;
 import com.vayukavach.dto.ApiDtos.*;
 import com.vayukavach.repository.*;
+import com.vayukavach.security.RateLimitService;
 import com.vayukavach.service.HouseholdContextService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -29,6 +31,7 @@ public class AuthController {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final HouseholdContextService contextService;
+    private final RateLimitService rateLimitService;
 
     public AuthController(
             UserAccountRepository userRepo,
@@ -38,7 +41,8 @@ public class AuthController {
             FilterEquipmentRepository filterRepo,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
-            HouseholdContextService contextService) {
+            HouseholdContextService contextService,
+            RateLimitService rateLimitService) {
         this.userRepo = userRepo;
         this.householdRepo = householdRepo;
         this.memberRepo = memberRepo;
@@ -47,11 +51,16 @@ public class AuthController {
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.contextService = contextService;
+        this.rateLimitService = rateLimitService;
     }
 
     @PostMapping("/register")
     @Transactional
-    public ResponseEntity<?> register(@Valid @RequestBody AuthRequest req) {
+    public ResponseEntity<?> register(@Valid @RequestBody AuthRequest req, HttpServletRequest httpReq) {
+        if (!rateLimitService.tryConsume(httpReq.getRemoteAddr() + ":auth")) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(Map.of("error", "Too many authentication attempts. Please wait a minute."));
+        }
         String email = req.email().trim().toLowerCase();
         if (userRepo.existsByEmail(email)) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
@@ -61,17 +70,16 @@ public class AuthController {
         String city = (req.cityKey() == null || req.cityKey().isBlank()) ? "DELHI" : req.cityKey().toUpperCase();
         Household household = new Household();
         household.setHouseholdCode("FAM_" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
-        household.setFamilyName(req.familyName() != null && !req.familyName().isBlank() ? req.familyName() : "My Household");
+        household.setFamilyName(req.familyName() != null && !req.familyName().isBlank() ? stripTags(req.familyName()) : "My Household");
         household.setCityKey(city);
-        household.setHomeGridId(city.substring(0, 3) + "_0000_0000");
+        household.setHomeGridId(city.substring(0, Math.min(3, city.length())) + "_0000_0000");
         household = householdRepo.save(household);
 
-        // Seed starter multi-generational profile for new user
         FamilyMember adult = new FamilyMember();
         adult.setHouseholdId(household.getId());
         adult.setPersonaType("ADULT");
         adult.setAnonymizedCode("Member_A: Adult_35_Commuter");
-        adult.setDisplayName(req.displayName() != null && !req.displayName().isBlank() ? req.displayName() : "Primary Member");
+        adult.setDisplayName(req.displayName() != null && !req.displayName().isBlank() ? stripTags(req.displayName()) : "Primary Member");
         adult.setAge(35);
         adult.setHealthConditions("Urban Commute Exposure");
         adult.setSensitivityMultiplier(1.1);
@@ -111,12 +119,20 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@Valid @RequestBody AuthRequest req) {
+    public ResponseEntity<?> login(@Valid @RequestBody AuthRequest req, HttpServletRequest httpReq) {
+        if (!rateLimitService.tryConsume(httpReq.getRemoteAddr() + ":auth")) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(Map.of("error", "Too many login attempts. Please try again in 1 minute."));
+        }
         String email = req.email().trim().toLowerCase();
         return userRepo.findByEmail(email)
                 .filter(u -> passwordEncoder.matches(req.password(), u.getPasswordHash()))
                 .map(u -> {
-                    Household h = householdRepo.findById(u.getHouseholdId()).orElseGet(contextService::getOrCreateDemoHousehold);
+                    Household h = householdRepo.findById(u.getHouseholdId()).orElse(null);
+                    if (h == null) {
+                        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                                .body((Object) Map.of("error", "Household data was deleted."));
+                    }
                     String token = jwtService.generateToken(u.getEmail(), h.getId(), u.getDisplayName());
                     return ResponseEntity.ok((Object) new AuthResponse(token, u.getEmail(), u.getDisplayName(), h.getId(), h.getFamilyName(), h.getCityKey()));
                 })
@@ -127,7 +143,10 @@ public class AuthController {
     @GetMapping("/me")
     public Map<String, Object> me(Authentication authentication) {
         if (authentication != null && authentication.getPrincipal() instanceof AuthenticatedPrincipal p) {
-            Household h = householdRepo.findById(p.householdId()).orElseGet(contextService::getOrCreateDemoHousehold);
+            Household h = householdRepo.findById(p.householdId()).orElse(null);
+            if (h == null) {
+                return Map.of("authenticated", false, "error", "Household deleted");
+            }
             return Map.of(
                     "authenticated", true,
                     "email", p.email(),
@@ -144,5 +163,9 @@ public class AuthController {
                 "familyName", demo.getFamilyName(),
                 "cityKey", demo.getCityKey()
         );
+    }
+
+    private String stripTags(String s) {
+        return s.replace("<", "").replace(">", "").trim();
     }
 }

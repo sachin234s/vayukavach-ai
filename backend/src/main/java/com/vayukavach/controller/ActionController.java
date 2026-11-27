@@ -36,7 +36,7 @@ public class ActionController {
             @RequestParam(required = false) String city,
             @RequestParam(required = false, defaultValue = "ALL") String persona,
             HttpServletRequest httpReq) {
-        if (!rateLimitService.tryConsume(httpReq.getRemoteAddr())) {
+        if (!rateLimitService.tryConsume(httpReq.getRemoteAddr() + ":genai")) {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                     .body(Map.of("error", "GenAI rate limit reached. Try again in 1 minute."));
         }
@@ -45,17 +45,29 @@ public class ActionController {
     }
 
     @PostMapping("/wellness/checkin")
-    public WellnessCheckinDto recordCheckin(@Valid @RequestBody WellnessCheckinRequest req) {
-        return dashboardService.recordCheckin(req);
+    public ResponseEntity<?> recordCheckin(
+            @Valid @RequestBody WellnessCheckinRequest req,
+            HttpServletRequest httpReq) {
+        if (!rateLimitService.tryConsume(httpReq.getRemoteAddr() + ":wellness")) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(Map.of("error", "Too many check-in requests. Please wait a minute."));
+        }
+        return ResponseEntity.ok(dashboardService.recordCheckin(req));
     }
 
     @PostMapping("/filters/log")
-    public FilterEquipmentDto updateFilter(@RequestBody FilterLogRequest req) {
+    public FilterEquipmentDto updateFilter(@Valid @RequestBody FilterLogRequest req) {
         return dashboardService.updateFilterLog(req);
     }
 
     @PostMapping("/hazards")
-    public HotspotDto createHazardPin(@Valid @RequestBody HazardPinRequest req) {
-        return dashboardService.createCommunityHazardPin(req);
+    public ResponseEntity<?> createHazardPin(
+            @Valid @RequestBody HazardPinRequest req,
+            HttpServletRequest httpReq) {
+        if (!rateLimitService.tryConsume(httpReq.getRemoteAddr() + ":hazard")) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(Map.of("error", "Hazard pin rate limit reached. Please wait before pinning again."));
+        }
+        return ResponseEntity.status(HttpStatus.CREATED).body(dashboardService.createCommunityHazardPin(req));
     }
 }

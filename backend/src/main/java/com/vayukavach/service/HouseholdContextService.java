@@ -4,11 +4,13 @@ import com.vayukavach.config.JwtAuthenticationFilter.AuthenticatedPrincipal;
 import com.vayukavach.domain.*;
 import com.vayukavach.repository.*;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -49,14 +51,12 @@ public class HouseholdContextService implements CommandLineRunner {
     @Override
     @Transactional
     public void run(String... args) {
-        // Ensure demo user password hash is valid BCrypt for "SharmaDemo@2026"
         userAccountRepository.findByEmail(DEMO_USER_EMAIL).ifPresent(user -> {
             if (!passwordEncoder.matches("SharmaDemo@2026", user.getPasswordHash())) {
                 user.setPasswordHash(passwordEncoder.encode("SharmaDemo@2026"));
                 userAccountRepository.save(user);
             }
         });
-        // Re-save seeded family members so AES-256-GCM encryption at rest applies immediately
         householdRepository.findByHouseholdCode(DEMO_HOUSEHOLD_CODE).ifPresent(h -> {
             List<FamilyMember> members = familyMemberRepository.findByHouseholdIdOrderByIdAsc(h.getId());
             for (FamilyMember m : members) {
@@ -69,11 +69,18 @@ public class HouseholdContextService implements CommandLineRunner {
         });
     }
 
+    /**
+     * Prevents privilege confusion: an authenticated JWT whose household was forgotten/deleted
+     * will NEVER silently fall back to the shared demo household.
+     */
     public Household resolveCurrentHousehold() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth != null && auth.getPrincipal() instanceof AuthenticatedPrincipal principal) {
             return householdRepository.findById(principal.householdId())
-                    .orElseGet(this::getOrCreateDemoHousehold);
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.UNAUTHORIZED,
+                            "Household session has been deleted or expired. Please sign in again."
+                    ));
         }
         return getOrCreateDemoHousehold();
     }
@@ -109,6 +116,7 @@ public class HouseholdContextService implements CommandLineRunner {
         senior.setAge(72);
         senior.setHealthConditions("Mild Bronchial Asthma & Hypertension");
         senior.setSensitivityMultiplier(1.45);
+        senior.setUiPreferencesJson("{\"seniorMode\":true,\"lang\":\"hi\",\"activeTab\":\"live\",\"commuteKm\":2,\"compactMap\":false}");
         senior = familyMemberRepository.save(senior);
 
         FamilyMember adult = new FamilyMember();
@@ -119,6 +127,7 @@ public class HouseholdContextService implements CommandLineRunner {
         adult.setAge(38);
         adult.setHealthConditions("Allergic Rhinitis during peak winter smog");
         adult.setSensitivityMultiplier(1.15);
+        adult.setUiPreferencesJson("{\"seniorMode\":false,\"lang\":\"en\",\"activeTab\":\"live\",\"commuteKm\":14,\"compactMap\":false}");
         adult = familyMemberRepository.save(adult);
 
         FamilyMember kid = new FamilyMember();
@@ -129,6 +138,7 @@ public class HouseholdContextService implements CommandLineRunner {
         kid.setAge(9);
         kid.setHealthConditions("Developing Lungs - Morning School Bus");
         kid.setSensitivityMultiplier(1.35);
+        kid.setUiPreferencesJson("{\"seniorMode\":false,\"lang\":\"en\",\"activeTab\":\"live\",\"commuteKm\":5,\"compactMap\":false}");
         kid = familyMemberRepository.save(kid);
 
         ActionRecommendation a1 = new ActionRecommendation();
@@ -170,7 +180,7 @@ public class HouseholdContextService implements CommandLineRunner {
         a3.setTitleEn("Wet-Mop Floors + Exhaust During Tadka");
         a3.setTitleHi("झाड़ू के बजाय गीला पोंछा और तड़के के समय एग्जॉस्ट चलाएं");
         a3.setDescriptionEn("Use wet mopping instead of dry broom sweeping to prevent dust resuspension; keep kitchen exhaust ON during tadka.");
-        a3.setDescriptionHi("सूखी झाड़ू से धूल उड़ती है—गीला पोंछा लगाएं और तड़का लगाते समय किचन एग्जॉस्ट ज़रूर चलाएं।");
+        a3.setDescriptionHi("सूखी झाड़ू से धूल उड़ती है—गीला पोंछा लगाएं और तड़के के बाद 10 मिनट तक एग्जॉस्ट फैन चलाए रखें।");
         a3.setCategory("HOUSEHOLD_HYGIENE");
         a3.setPriority(3);
         a3.setEstimatedPm25SavedUg(31.0);

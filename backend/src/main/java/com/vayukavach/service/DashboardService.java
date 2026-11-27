@@ -25,6 +25,7 @@ public class DashboardService {
     private final WellnessCheckinRepository checkinRepository;
     private final FilterEquipmentRepository filterRepository;
     private final TelemetryLogRepository telemetryLogRepository;
+    private final UserAccountRepository userAccountRepository;
     private final CpcbAqiCalculator cpcbCalculator;
     private final TelemetryService telemetryService;
     private final GeminiGenAiService geminiService;
@@ -42,6 +43,7 @@ public class DashboardService {
             WellnessCheckinRepository checkinRepository,
             FilterEquipmentRepository filterRepository,
             TelemetryLogRepository telemetryLogRepository,
+            UserAccountRepository userAccountRepository,
             CpcbAqiCalculator cpcbCalculator,
             TelemetryService telemetryService,
             GeminiGenAiService geminiService,
@@ -57,6 +59,7 @@ public class DashboardService {
         this.checkinRepository = checkinRepository;
         this.filterRepository = filterRepository;
         this.telemetryLogRepository = telemetryLogRepository;
+        this.userAccountRepository = userAccountRepository;
         this.cpcbCalculator = cpcbCalculator;
         this.telemetryService = telemetryService;
         this.geminiService = geminiService;
@@ -234,11 +237,11 @@ public class DashboardService {
         member.setHouseholdId(household.getId());
         member.setPersonaType(persona);
         member.setAnonymizedCode("Member_" + letter + ": " + codePrefix + "_" + req.age());
-        member.setDisplayName(req.displayName().trim() + " (" + req.age() + ")");
+        member.setDisplayName(sanitizePlainText(req.displayName()) + " (" + req.age() + ")");
         member.setAge(req.age());
         member.setHealthConditions(
                 req.healthConditions() != null && !req.healthConditions().isBlank()
-                        ? req.healthConditions().trim()
+                        ? sanitizePlainText(req.healthConditions())
                         : "General Urban Smog Protection"
         );
         member.setSensitivityMultiplier(sensitivity);
@@ -425,15 +428,17 @@ public class DashboardService {
         String cityKey = req.cityKey().toUpperCase();
         GeoHashUtil.SnappedGrid snapped = geoHashUtil.snapTo300mGrid(cityKey, req.lat(), req.lon());
 
+        String cleanLabel = sanitizePlainText(req.label());
+        String cleanTrigger = sanitizePlainText(req.triggerType());
         AqiHotspot pin = new AqiHotspot();
         pin.setCityKey(cityKey);
         pin.setGridId(snapped.gridId());
         pin.setLat(snapped.fuzzedLat());
         pin.setLon(snapped.fuzzedLon());
-        pin.setStationName(req.label() != null && !req.label().isBlank()
-                ? "Community Pin: " + req.label()
-                : "Community Pin: " + req.triggerType());
-        pin.setDominantTrigger(req.triggerType());
+        pin.setStationName(!cleanLabel.isBlank()
+                ? "Community Pin: " + cleanLabel
+                : "Community Pin: " + cleanTrigger);
+        pin.setDominantTrigger(cleanTrigger.isBlank() ? "Community Smoke Report" : cleanTrigger);
         pin.setAqi(365);
         pin.setPm25(195.0);
         pin.setPm10(340.0);
@@ -462,7 +467,7 @@ public class DashboardService {
                 "pm25SavedTotalUg", h.getPm25SavedTotalUg(),
                 "co2SavedTotalG", h.getCo2SavedTotalG()
         ));
-        export.put("members", memberRepository.findByHouseholdIdOrderByIdAsc(h.getId()));
+        export.put("members", memberRepository.findByHouseholdIdOrderByIdAsc(h.getId()).stream().map(this::toMemberDto).toList());
         export.put("telemetryLogs", telemetryLogRepository.findTop15ByHouseholdIdOrderByRecordedAtDesc(h.getId()));
         export.put("actions", actionRepository.findByHouseholdIdOrderByPriorityAscCreatedAtDesc(h.getId()));
         export.put("wellnessCheckins", checkinRepository.findTop10ByHouseholdIdOrderByCreatedAtDesc(h.getId()));
@@ -485,7 +490,15 @@ public class DashboardService {
         checkinRepository.deleteByHouseholdId(id);
         filterRepository.deleteByHouseholdId(id);
         memberRepository.deleteByHouseholdId(id);
+        if (!HouseholdContextService.DEMO_HOUSEHOLD_CODE.equals(h.getHouseholdCode())) {
+            userAccountRepository.deleteByHouseholdId(id);
+        }
         householdRepository.delete(h);
+    }
+
+    private String sanitizePlainText(String raw) {
+        if (raw == null) return "";
+        return raw.replace("<", "").replace(">", "").replaceAll("[\\r\\n\\t]+", " ").trim();
     }
 
     public List<CityPresetDto> getCityPresets() {

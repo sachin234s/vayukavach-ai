@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Download, Eye, Lock, RefreshCw, ShieldCheck, Trash2, X } from 'lucide-react';
 import { api } from '../api';
 
@@ -21,6 +21,10 @@ export const PrivacyVaultModal: React.FC<Props> = ({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [forgotten, setForgotten] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setTracking(locationTrackingEnabled);
+  }, [locationTrackingEnabled]);
 
   if (!open) return null;
 

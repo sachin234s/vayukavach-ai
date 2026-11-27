@@ -30,14 +30,14 @@ public class ApiDtos {
     ) {}
 
     public record TelemetryEvaluateRequest(
-            String cityKey,
-            double lat,
-            double lon,
+            @Size(max = 32) String cityKey,
+            @jakarta.validation.constraints.DecimalMin("-90.0") @jakarta.validation.constraints.DecimalMax("90.0") double lat,
+            @jakarta.validation.constraints.DecimalMin("-180.0") @jakarta.validation.constraints.DecimalMax("180.0") double lon,
             boolean isMoving,
-            double speedKmh,
-            double headingDeg,
+            @Min(0) @Max(300) double speedKmh,
+            @Min(0) @Max(360) double headingDeg,
             boolean simulateInversionSpike,
-            String focusPersona
+            @Size(max = 32) String focusPersona
     ) {}
 
     public record RouteSegmentDto(
@@ -192,10 +192,10 @@ public class ApiDtos {
     ) {}
 
     public record CreateMemberRequest(
-            @NotBlank String displayName,
+            @NotBlank @Size(max = 60) String displayName,
             @Min(1) @Max(115) int age,
-            @NotBlank String personaType,
-            String healthConditions,
+            @NotBlank @Size(max = 16) String personaType,
+            @Size(max = 200) String healthConditions,
             MemberUiPreferencesDto uiPreferences
     ) {}
 
@@ -231,9 +231,9 @@ public class ApiDtos {
 
     public record WellnessCheckinRequest(
             Long memberId,
-            @NotBlank String mood, // FRESH, MILD_IRRITATION, BREATHLESS
-            String notes,
-            int aqiAtCheckin
+            @NotBlank @Size(max = 32) String mood, // FRESH, MILD_IRRITATION, BREATHLESS
+            @Size(max = 250) String notes,
+            @Min(0) @Max(500) int aqiAtCheckin
     ) {}
 
     public record WellnessCheckinDto(
@@ -261,11 +261,11 @@ public class ApiDtos {
     ) {}
 
     public record HazardPinRequest(
-            @NotBlank String cityKey,
-            double lat,
-            double lon,
-            @NotBlank String triggerType,
-            String label
+            @NotBlank @Size(max = 32) String cityKey,
+            @jakarta.validation.constraints.DecimalMin("-90.0") @jakarta.validation.constraints.DecimalMax("90.0") double lat,
+            @jakarta.validation.constraints.DecimalMin("-180.0") @jakarta.validation.constraints.DecimalMax("180.0") double lon,
+            @NotBlank @Size(max = 100) String triggerType,
+            @Size(max = 80) String label
     ) {}
 
     public record PrivacySettingsRequest(
