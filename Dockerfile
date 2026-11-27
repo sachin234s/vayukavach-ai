@@ -16,12 +16,15 @@ RUN npm run build
 # Stage 2: Build Spring Boot 3.4 Backend with bundled frontend static assets
 FROM maven:3.9-eclipse-temurin-21-alpine AS backend-builder
 WORKDIR /app/backend
+
+# Use Google's high-quota Maven Central CDN mirror to avoid repo.maven.apache.org 429 on shared cloud builders
+RUN mkdir -p /root/.m2 && printf '<settings>\n  <mirrors>\n    <mirror>\n      <id>google-maven-central</id>\n      <name>GCS Maven Central Mirror</name>\n      <url>https://maven-central.storage-download.googleapis.com/maven2</url>\n      <mirrorOf>central</mirrorOf>\n    </mirror>\n  </mirrors>\n</settings>\n' > /root/.m2/settings.xml
+
 COPY backend/pom.xml ./
-RUN mvn dependency:go-offline -B || true
 COPY backend/src ./src
 # Bundle compiled React dist/ into Spring Boot static resources
 COPY --from=frontend-builder /app/frontend/dist ./src/main/resources/static
-RUN mvn clean package -DskipTests -B
+RUN mvn clean package -DskipTests -B -Dmaven.wagon.http.retryHandler.count=5
 
 # Stage 3: Minimal 512MB-friendly Java 21 JRE Runtime
 FROM eclipse-temurin:21-jre-alpine
