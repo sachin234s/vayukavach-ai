@@ -26,3 +26,8 @@
   background: #0f172a;
   font-family: inherit;
 }
+
+/* Keyless OpenStreetMap tiles styled for sleek dark-mode visibility */
+.vayu-dark-tiles {
+  filter: invert(92%) hue-rotate(180deg) brightness(95%) contrast(90%) saturate(75%);
+}

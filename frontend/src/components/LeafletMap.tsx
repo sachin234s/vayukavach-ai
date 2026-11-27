@@ -47,10 +47,28 @@ export const LeafletMap: React.FC<Props> = ({
       attributionControl: false
     });
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      maxZoom: 18
-    }).addTo(map);
+    // Primary: 100% keyless OpenStreetMap standard tiles with dark-mode CSS styling
+    const osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      className: 'vayu-dark-tiles'
+    });
 
+    // Secondary keyless fallback: Esri World Dark Gray Base (no API key required)
+    const esriFallback = L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+      { maxZoom: 16 }
+    );
+
+    let switchedToFallback = false;
+    osmLayer.on('tileerror', () => {
+      if (!switchedToFallback && mapRef.current) {
+        switchedToFallback = true;
+        mapRef.current.removeLayer(osmLayer);
+        esriFallback.addTo(mapRef.current);
+      }
+    });
+
+    osmLayer.addTo(map);
     L.control.zoom({ position: 'bottomright' }).addTo(map);
 
     map.on('click', (e: L.LeafletMouseEvent) => {
@@ -61,12 +79,22 @@ export const LeafletMap: React.FC<Props> = ({
     mapRef.current = map;
     layerGroupRef.current = layerGroup;
 
+    // Ensure proper tile sizing after initial render / tab mount
+    setTimeout(() => map.invalidateSize(), 150);
+
     return () => {
       map.remove();
       mapRef.current = null;
       layerGroupRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map) {
+      setTimeout(() => map.invalidateSize(), 120);
+    }
+  }, [compact]);
 
   useEffect(() => {
     const map = mapRef.current;
