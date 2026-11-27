@@ -4,6 +4,21 @@
 
 ---
 
+## Tech Stack
+
+| Layer | Technologies Used |
+| --- | --- |
+| **Backend** | Java 21, Spring Boot 3.4.2 (Web, Data JPA, Validation, Cache, Security, Server-Sent Events), Maven |
+| **Frontend** | React 18, TypeScript, Vite 6, Tailwind CSS, Lucide Icons, Leaflet, Web Speech API (`en/hi/kn/ta/mr/bn-IN`) |
+| **Database & Migrations** | PostgreSQL (Neon Free Tier), H2 (PostgreSQL-mode zero-config local fallback), Flyway (`V1`–`V4`), HikariCP |
+| **Caching & Spatial** | Caffeine In-Memory Cache (5-min TTL ephemeral GPS vectors, weather, rate limits), Pure-SQL Haversine + Bounding-Box (no PostGIS) |
+| **GenAI & Weather/Map APIs** | Google Gemini API (`gemini-2.5-flash` structured JSON) + `IndianSmogRuleEngine`, Open-Meteo (Weather & Geocoding), OpenStreetMap & Esri Dark Gray |
+| **Security & DPDP Privacy** | Stateless JWT (`jjwt`), BCrypt, AES-256-GCM field encryption, PII-stripping `PromptSanitizer`, CSP & Permissions-Policy headers |
+| **Testing** | JUnit 5, Spring Boot Test / MockMvc, Spring Security Test (14 unit, integration & penetration security tests) |
+| **Cloud & DevOps** | Multi-stage Docker (`node:22-alpine`, `maven:3.9-eclipse-temurin-21-alpine`, `eclipse-temurin:21-jre-alpine`), Render (`render.yaml`), Docker Compose |
+
+---
+
 ## 1. Chosen Vertical
 - **Vertical:** **ClimateTech, Public Health & Civic Resilience (India Urban Air Quality)**
 - **Target Audience:** Multi-generational Indian households (children, daily office commuters, and senior citizens with respiratory sensitivities) navigating winter smog across Indian metros (**Delhi-NCR**, **Bengaluru**, **Mumbai**, **Kolkata**, **Pune**, and any searched location).
