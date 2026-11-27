@@ -8,13 +8,15 @@ import org.springframework.core.env.MapPropertySource;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Translates Render/Neon/Supabase/Railway DATABASE_URL (postgres:// or postgresql://)
- * into Spring Boot JDBC properties automatically, and falls back to embedded H2
- * (PostgreSQL compatibility mode) when DATABASE_URL is absent for zero-config local runs.
+ * into Spring Boot JDBC properties automatically, sanitizing Neon pooler flags such as
+ * channel_binding=require, and falls back to embedded H2 (PostgreSQL mode) when absent.
  */
 public class DatabaseUrlEnvironmentPostProcessor implements EnvironmentPostProcessor {
 
@@ -29,18 +31,19 @@ public class DatabaseUrlEnvironmentPostProcessor implements EnvironmentPostProce
         Map<String, Object> props = new HashMap<>();
 
         if (rawUrl != null && !rawUrl.isBlank()) {
-            if (rawUrl.startsWith("jdbc:")) {
-                props.put("spring.datasource.url", rawUrl);
+            String cleaned = cleanRawDatabaseUrl(rawUrl);
+            if (cleaned.startsWith("jdbc:")) {
+                props.put("spring.datasource.url", cleaned);
             } else {
-                String normalized = rawUrl.replaceFirst("^postgres://", "postgresql://");
+                String normalized = cleaned.replaceFirst("^postgres://", "postgresql://");
                 try {
                     URI uri = URI.create(normalized);
                     String host = uri.getHost();
                     int port = uri.getPort() > 0 ? uri.getPort() : 5432;
                     String path = uri.getPath();
-                    String query = uri.getQuery();
+                    String query = sanitizePgQuery(uri.getQuery());
                     String jdbcUrl = "jdbc:postgresql://" + host + ":" + port + path
-                            + (query != null && !query.isBlank() ? "?" + query : "");
+                            + (!query.isBlank() ? "?" + query : "");
                     props.put("spring.datasource.url", jdbcUrl);
 
                     String userInfo = uri.getRawUserInfo();
@@ -53,7 +56,7 @@ public class DatabaseUrlEnvironmentPostProcessor implements EnvironmentPostProce
                     }
                     props.put("spring.datasource.driver-class-name", "org.postgresql.Driver");
                 } catch (IllegalArgumentException ignored) {
-                    props.put("spring.datasource.url", rawUrl);
+                    props.put("spring.datasource.url", cleaned);
                 }
             }
         } else {
@@ -66,5 +69,27 @@ public class DatabaseUrlEnvironmentPostProcessor implements EnvironmentPostProce
         }
 
         environment.getPropertySources().addFirst(new MapPropertySource("vayuDatabaseUrlProps", props));
+    }
+
+    private String cleanRawDatabaseUrl(String raw) {
+        String s = raw.trim();
+        if (s.startsWith("psql ")) {
+            s = s.substring(5).trim();
+        }
+        if ((s.startsWith("'") && s.endsWith("'")) || (s.startsWith("\"") && s.endsWith("\""))) {
+            s = s.substring(1, s.length() - 1).trim();
+        }
+        return s;
+    }
+
+    private String sanitizePgQuery(String query) {
+        if (query == null || query.isBlank()) {
+            return "";
+        }
+        // Strip channel_binding param which can fail SCRAM handshake through Neon PgBouncer pooler
+        return Arrays.stream(query.split("&"))
+                .map(String::trim)
+                .filter(p -> !p.isBlank() && !p.toLowerCase().startsWith("channel_binding="))
+                .collect(Collectors.joining("&"));
     }
 }

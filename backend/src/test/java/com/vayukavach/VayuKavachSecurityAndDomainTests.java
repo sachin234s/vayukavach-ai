@@ -1,6 +1,7 @@
 package com.vayukavach;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.vayukavach.config.DatabaseUrlEnvironmentPostProcessor;
 import com.vayukavach.domain.FamilyMember;
 import com.vayukavach.dto.ApiDtos.CpcbStatusDto;
 import com.vayukavach.security.AesGcmAttributeConverter;
@@ -8,7 +9,9 @@ import com.vayukavach.security.PromptSanitizer;
 import com.vayukavach.service.CpcbAqiCalculator;
 import com.vayukavach.service.GeoHashUtil;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.SpringApplication;
 import org.springframework.cache.support.NoOpCacheManager;
+import org.springframework.mock.env.MockEnvironment;
 
 import java.util.List;
 import java.util.Map;
@@ -83,5 +86,17 @@ class VayuKavachSecurityAndDomainTests {
         assertThat(g1.gridId()).startsWith("DEL_");
         assertThat(g1.gridId()).isEqualTo(g2.gridId());
         assertThat(geo.haversineKm(28.6469, 77.3164, 28.6315, 77.3282)).isBetween(1.5, 2.5);
+    }
+
+    @Test
+    void databaseUrlPostProcessorHandlesNeonPoolerAndPsqlPrefix() {
+        MockEnvironment env = new MockEnvironment()
+                .withProperty("DATABASE_URL", "psql 'postgresql://neondb_owner:secretPass@ep-test-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require'");
+        new DatabaseUrlEnvironmentPostProcessor().postProcessEnvironment(env, new SpringApplication());
+
+        assertThat(env.getProperty("spring.datasource.url"))
+                .isEqualTo("jdbc:postgresql://ep-test-pooler.ap-southeast-1.aws.neon.tech:5432/neondb?sslmode=require");
+        assertThat(env.getProperty("spring.datasource.username")).isEqualTo("neondb_owner");
+        assertThat(env.getProperty("spring.datasource.password")).isEqualTo("secretPass");
     }
 }

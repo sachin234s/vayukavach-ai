@@ -17,7 +17,7 @@ RUN npm run build
 FROM maven:3.9-eclipse-temurin-21-alpine AS backend-builder
 WORKDIR /app/backend
 COPY backend/pom.xml ./
-RUN mvn dependency:go-offline -B
+RUN mvn dependency:go-offline -B || true
 COPY backend/src ./src
 # Bundle compiled React dist/ into Spring Boot static resources
 COPY --from=frontend-builder /app/frontend/dist ./src/main/resources/static
@@ -33,8 +33,8 @@ COPY --from=backend-builder /app/backend/target/*.jar app.jar
 RUN chown vayu:vayu app.jar
 USER vayu
 
-# Low-footprint JVM flags tuned for 512 MB free-tier containers (Render/Koyeb/Railway/Fly.io)
-ENV JAVA_TOOL_OPTIONS="-XX:+UseSerialGC -XX:MaxRAMPercentage=75.0 -Xss512k -Djava.security.egd=file:/dev/./urandom"
+# Tuned for 512 MB total container RAM (leaves room for Metaspace, Tomcat, & OS overhead)
+ENV JAVA_TOOL_OPTIONS="-XX:+UseSerialGC -XX:InitialRAMPercentage=25.0 -XX:MaxRAMPercentage=55.0 -XX:MaxMetaspaceSize=128m -Xss512k -XX:+TieredCompilation -XX:TieredStopAtLevel=1 -Djava.security.egd=file:/dev/./urandom"
 ENV SPRING_PROFILES_ACTIVE=prod
 ENV PORT=8080
 
