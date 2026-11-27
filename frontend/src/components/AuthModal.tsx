@@ -114,7 +114,7 @@ export const AuthModal: React.FC<Props> = ({ open, onClose, onAuthenticated }) =
             type="submit"
             className="w-full min-h-[48px] rounded-2xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm"
           >
-            {loading ? 'Please wait...' : mode === 'login' ? 'Sign In (JWT)' : 'Create Account'}
+            {loading ? 'Please wait...' : mode === 'login' ? 'Sign In' : 'Create Account'}
           </button>
         </form>
 
