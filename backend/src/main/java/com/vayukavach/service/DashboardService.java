@@ -6,14 +6,14 @@ import com.vayukavach.domain.FamilyMember;
 import com.vayukavach.domain.FilterEquipment;
 import com.vayukavach.domain.Household;
 import com.vayukavach.domain.WellnessCheckin;
-import com.vayukavach.dto.ApiDtos.ActionDto;
-import com.vayukavach.dto.ApiDtos.CityPresetDto;
-import com.vayukavach.dto.ApiDtos.CpcbStatusDto;
-import com.vayukavach.dto.ApiDtos.DailyHistoryPointDto;
-import com.vayukavach.dto.ApiDtos.DashboardResponse;
-import com.vayukavach.dto.ApiDtos.FutureOutlookDto;
-import com.vayukavach.dto.ApiDtos.PollutantsDto;
-import com.vayukavach.dto.ApiDtos.WeatherDto;
+import com.vayukavach.dto.DashboardDtos.CityPresetDto;
+import com.vayukavach.dto.DashboardDtos.CpcbStatusDto;
+import com.vayukavach.dto.DashboardDtos.DailyHistoryPointDto;
+import com.vayukavach.dto.DashboardDtos.DashboardResponse;
+import com.vayukavach.dto.DashboardDtos.FutureOutlookDto;
+import com.vayukavach.dto.DashboardDtos.PollutantsDto;
+import com.vayukavach.dto.DashboardDtos.WeatherDto;
+import com.vayukavach.dto.HouseholdDtos.ActionDto;
 import com.vayukavach.repository.ActionRecommendationRepository;
 import com.vayukavach.repository.AqiHotspotRepository;
 import com.vayukavach.repository.FamilyMemberRepository;
@@ -52,6 +52,7 @@ public class DashboardService {
     private final GeoHashUtil geoHashUtil;
     private final PromptSanitizer promptSanitizer;
     private final LocationWeatherService locationWeatherService;
+    private final OutlookProjectionService outlookProjectionService;
     private final DtoMapper dtoMapper;
 
     public DashboardService(
@@ -69,6 +70,7 @@ public class DashboardService {
             GeoHashUtil geoHashUtil,
             PromptSanitizer promptSanitizer,
             LocationWeatherService locationWeatherService,
+            OutlookProjectionService outlookProjectionService,
             DtoMapper dtoMapper) {
         this.contextService = contextService;
         this.householdRepository = householdRepository;
@@ -84,6 +86,7 @@ public class DashboardService {
         this.geoHashUtil = geoHashUtil;
         this.promptSanitizer = promptSanitizer;
         this.locationWeatherService = locationWeatherService;
+        this.outlookProjectionService = outlookProjectionService;
         this.dtoMapper = dtoMapper;
     }
 
@@ -134,10 +137,10 @@ public class DashboardService {
                 dtoMapper.round1(pollutants.pm25() * 1.45 - household.getPm25SavedTotalUg() * 0.25));
         String resolvedLabel = resolveLocationLabel(locationLabel, hasCoords, snapped.gridId(), cityKey);
 
-        List<DailyHistoryPointDto> history7d = locationWeatherService.build7DayHistory(
-                cityKey, status.aqi(), weather, household.getPm25SavedTotalUg(), checkins);
-        List<FutureOutlookDto> futureOutlook3d = locationWeatherService.build3DayFutureOutlook(
-                cityKey, status.aqi(), weather, members);
+        List<DailyHistoryPointDto> history7d = outlookProjectionService.build7DayHistory(
+                status.aqi(), weather, household.getPm25SavedTotalUg(), checkins);
+        List<FutureOutlookDto> futureOutlook3d = outlookProjectionService.build3DayFutureOutlook(
+                status.aqi(), weather, members);
 
         return new DashboardResponse(
                 contextService.isDemoSession(),

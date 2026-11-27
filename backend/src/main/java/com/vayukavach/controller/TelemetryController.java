@@ -1,8 +1,8 @@
 package com.vayukavach.controller;
 
 import com.vayukavach.domain.Household;
-import com.vayukavach.dto.ApiDtos.TelemetryEvaluateRequest;
-import com.vayukavach.dto.ApiDtos.TelemetryEvaluateResponse;
+import com.vayukavach.dto.TelemetryDtos.TelemetryEvaluateRequest;
+import com.vayukavach.dto.TelemetryDtos.TelemetryEvaluateResponse;
 import com.vayukavach.security.RateLimitService;
 import com.vayukavach.service.HouseholdContextService;
 import com.vayukavach.service.SseAlertService;

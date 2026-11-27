@@ -3,7 +3,7 @@ package com.vayukavach;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vayukavach.config.DatabaseUrlEnvironmentPostProcessor;
 import com.vayukavach.domain.FamilyMember;
-import com.vayukavach.dto.ApiDtos.CpcbStatusDto;
+import com.vayukavach.dto.DashboardDtos.CpcbStatusDto;
 import com.vayukavach.security.AesGcmAttributeConverter;
 import com.vayukavach.security.PromptSanitizer;
 import com.vayukavach.service.CpcbAqiCalculator;

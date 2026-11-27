@@ -15,10 +15,29 @@ const API_BASE =
 
 const TOKEN_KEY = 'vayukavach_jwt';
 
+/**
+ * Typed HTTP API error carrying response status code alongside sanitized message.
+ */
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+/**
+ * Retrieves the persisted household JWT bearer token if the user signed in.
+ */
 export function getAuthToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
 }
 
+/**
+ * Stores or clears the JWT bearer token in browser storage.
+ */
 export function setAuthToken(token: string | null) {
   if (token) {
     localStorage.setItem(TOKEN_KEY, token);
@@ -44,7 +63,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
   if (!res.ok) {
     const errBody = await res.json().catch(() => ({}));
-    throw new Error(errBody.error || `Request failed (${res.status})`);
+    throw new ApiError(res.status, errBody.error || `Request failed (${res.status})`);
   }
   return res.json() as Promise<T>;
 }

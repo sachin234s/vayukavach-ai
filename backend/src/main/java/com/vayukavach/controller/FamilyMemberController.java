@@ -1,8 +1,8 @@
 package com.vayukavach.controller;
 
-import com.vayukavach.dto.ApiDtos.CreateMemberRequest;
-import com.vayukavach.dto.ApiDtos.FamilyMemberDto;
-import com.vayukavach.dto.ApiDtos.MemberUiPreferencesDto;
+import com.vayukavach.dto.HouseholdDtos.CreateMemberRequest;
+import com.vayukavach.dto.HouseholdDtos.FamilyMemberDto;
+import com.vayukavach.dto.HouseholdDtos.MemberUiPreferencesDto;
 import com.vayukavach.service.FamilyMemberService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;

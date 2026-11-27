@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Trash2, UserPlus, Users, X } from 'lucide-react';
 import { api } from '../api';
+import { useEscapeKey } from '../hooks/useEscapeKey';
 import { SUPPORTED_LANGUAGES } from '../i18n';
 import { FamilyMember, Language, MemberUiPreferences } from '../types';
 
@@ -23,6 +24,7 @@ export const FamilyModeModal: React.FC<Props> = ({
   onSelectMember,
   onMembersChanged
 }) => {
+  useEscapeKey(open, onClose);
   const [displayName, setDisplayName] = useState('');
   const [age, setAge] = useState(34);
   const [personaType, setPersonaType] = useState<'KID' | 'ADULT' | 'SENIOR'>('ADULT');

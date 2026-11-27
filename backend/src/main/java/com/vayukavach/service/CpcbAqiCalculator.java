@@ -1,7 +1,7 @@
 package com.vayukavach.service;
 
-import com.vayukavach.dto.ApiDtos.CpcbStatusDto;
-import com.vayukavach.dto.ApiDtos.HourlyForecastDto;
+import com.vayukavach.dto.DashboardDtos.CpcbStatusDto;
+import com.vayukavach.dto.DashboardDtos.HourlyForecastDto;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalTime;

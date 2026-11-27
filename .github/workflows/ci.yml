@@ -16,9 +16,9 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - name: Run Spring Boot unit & integration tests
+      - name: Run Spring Boot tests and Checkstyle verification
         working-directory: backend
-        run: mvn -B test
+        run: mvn -B verify
 
   frontend-quality:
     runs-on: ubuntu-latest

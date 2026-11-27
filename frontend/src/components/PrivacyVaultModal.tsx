@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Download, Eye, Lock, RefreshCw, ShieldCheck, Trash2, X } from 'lucide-react';
 import { api } from '../api';
+import { useEscapeKey } from '../hooks/useEscapeKey';
 
 interface Props {
   open: boolean;
@@ -17,6 +18,7 @@ export const PrivacyVaultModal: React.FC<Props> = ({
   promptPreview,
   onPrivacyChanged
 }) => {
+  useEscapeKey(open, onClose);
   const [trackingOverride, setTrackingOverride] = useState<boolean | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [forgotten, setForgotten] = useState(false);

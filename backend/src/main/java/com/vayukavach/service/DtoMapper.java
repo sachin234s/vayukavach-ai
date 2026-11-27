@@ -4,10 +4,10 @@ import com.vayukavach.domain.ActionRecommendation;
 import com.vayukavach.domain.AqiHotspot;
 import com.vayukavach.domain.FilterEquipment;
 import com.vayukavach.domain.WellnessCheckin;
-import com.vayukavach.dto.ApiDtos.ActionDto;
-import com.vayukavach.dto.ApiDtos.FilterEquipmentDto;
-import com.vayukavach.dto.ApiDtos.HotspotDto;
-import com.vayukavach.dto.ApiDtos.WellnessCheckinDto;
+import com.vayukavach.dto.HouseholdDtos.ActionDto;
+import com.vayukavach.dto.HouseholdDtos.FilterEquipmentDto;
+import com.vayukavach.dto.HouseholdDtos.WellnessCheckinDto;
+import com.vayukavach.dto.TelemetryDtos.HotspotDto;
 import org.springframework.stereotype.Component;
 
 /**

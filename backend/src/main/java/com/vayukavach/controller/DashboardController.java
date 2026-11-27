@@ -1,8 +1,8 @@
 package com.vayukavach.controller;
 
-import com.vayukavach.dto.ApiDtos.CityPresetDto;
-import com.vayukavach.dto.ApiDtos.DashboardResponse;
-import com.vayukavach.dto.ApiDtos.LocationSearchResultDto;
+import com.vayukavach.dto.DashboardDtos.CityPresetDto;
+import com.vayukavach.dto.DashboardDtos.DashboardResponse;
+import com.vayukavach.dto.DashboardDtos.LocationSearchResultDto;
 import com.vayukavach.service.DashboardService;
 import com.vayukavach.service.HouseholdActionService;
 import com.vayukavach.service.HouseholdContextService;

@@ -5,18 +5,19 @@ import com.vayukavach.domain.ActionRecommendation;
 import com.vayukavach.domain.FamilyMember;
 import com.vayukavach.domain.FilterEquipment;
 import com.vayukavach.domain.WellnessCheckin;
-import com.vayukavach.dto.ApiDtos.ActionDto;
-import com.vayukavach.dto.ApiDtos.DailyHistoryPointDto;
-import com.vayukavach.dto.ApiDtos.FilterEquipmentDto;
-import com.vayukavach.dto.ApiDtos.FutureOutlookDto;
-import com.vayukavach.dto.ApiDtos.LocationSearchResultDto;
-import com.vayukavach.dto.ApiDtos.WeatherDto;
+import com.vayukavach.dto.DashboardDtos.DailyHistoryPointDto;
+import com.vayukavach.dto.DashboardDtos.FutureOutlookDto;
+import com.vayukavach.dto.DashboardDtos.LocationSearchResultDto;
+import com.vayukavach.dto.DashboardDtos.WeatherDto;
+import com.vayukavach.dto.HouseholdDtos.ActionDto;
+import com.vayukavach.dto.HouseholdDtos.FilterEquipmentDto;
 import com.vayukavach.service.CityCatalog;
 import com.vayukavach.service.CpcbAqiCalculator;
 import com.vayukavach.service.DtoMapper;
 import com.vayukavach.service.GeoHashUtil;
 import com.vayukavach.service.IndianSmogRuleEngine;
 import com.vayukavach.service.LocationWeatherService;
+import com.vayukavach.service.OutlookProjectionService;
 import com.vayukavach.service.SseAlertService;
 import org.junit.jupiter.api.Test;
 import org.springframework.cache.support.NoOpCacheManager;
@@ -72,14 +73,15 @@ class VayuKavachServiceUnitTests {
     }
 
     @Test
-    void locationWeatherServiceInfersNearestCityAndBuildsHistoryAndOutlook() {
-        LocationWeatherService service = new LocationWeatherService(
-                new ObjectMapper(), new NoOpCacheManager(), new CpcbAqiCalculator(), new GeoHashUtil());
+    void locationWeatherAndOutlookServicesInferCitiesAndBuildProjections() {
+        LocationWeatherService weatherService = new LocationWeatherService(
+                new ObjectMapper(), new NoOpCacheManager(), new GeoHashUtil());
+        OutlookProjectionService outlookService = new OutlookProjectionService(new CpcbAqiCalculator());
 
-        assertThat(service.inferNearestCityKey(12.97, 77.64)).isEqualTo("BENGALURU");
-        assertThat(service.inferNearestCityKey(19.07, 72.87)).isEqualTo("MUMBAI");
+        assertThat(weatherService.inferNearestCityKey(12.97, 77.64)).isEqualTo("BENGALURU");
+        assertThat(weatherService.inferNearestCityKey(19.07, 72.87)).isEqualTo("MUMBAI");
 
-        List<LocationSearchResultDto> matches = service.searchLocations("Indiranagar");
+        List<LocationSearchResultDto> matches = weatherService.searchLocations("Indiranagar");
         assertThat(matches).isNotEmpty();
         assertThat(matches.get(0).cityKey()).isEqualTo("BENGALURU");
 
@@ -88,10 +90,10 @@ class VayuKavachServiceUnitTests {
         FamilyMember senior = new FamilyMember();
         senior.setPersonaType("SENIOR");
 
-        List<DailyHistoryPointDto> history = service.build7DayHistory(
-                "DELHI", 386, weather, 140.0, List.<WellnessCheckin>of());
-        List<FutureOutlookDto> outlook = service.build3DayFutureOutlook(
-                "DELHI", 386, weather, List.of(senior));
+        List<DailyHistoryPointDto> history = outlookService.build7DayHistory(
+                386, weather, 140.0, List.<WellnessCheckin>of());
+        List<FutureOutlookDto> outlook = outlookService.build3DayFutureOutlook(
+                386, weather, List.of(senior));
 
         assertThat(history).hasSize(7);
         assertThat(history.get(6).dayName()).isEqualTo("Today");

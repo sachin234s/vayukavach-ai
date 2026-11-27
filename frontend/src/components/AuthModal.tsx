@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { KeyRound, X } from 'lucide-react';
 import { api, setAuthToken } from '../api';
+import { useEscapeKey } from '../hooks/useEscapeKey';
 
 interface Props {
   open: boolean;
@@ -9,6 +10,7 @@ interface Props {
 }
 
 export const AuthModal: React.FC<Props> = ({ open, onClose, onAuthenticated }) => {
+  useEscapeKey(open, onClose);
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('sharma.demo@vayukavach.in');
   const [password, setPassword] = useState('SharmaDemo@2026');

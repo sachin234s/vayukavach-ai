@@ -1,12 +1,12 @@
 package com.vayukavach.controller;
 
-import com.vayukavach.dto.ApiDtos.ActionCompletionResponse;
-import com.vayukavach.dto.ApiDtos.ActionDto;
-import com.vayukavach.dto.ApiDtos.ActionStatusRequest;
-import com.vayukavach.dto.ApiDtos.FilterEquipmentDto;
-import com.vayukavach.dto.ApiDtos.FilterLogRequest;
-import com.vayukavach.dto.ApiDtos.HazardPinRequest;
-import com.vayukavach.dto.ApiDtos.WellnessCheckinRequest;
+import com.vayukavach.dto.HouseholdDtos.ActionCompletionResponse;
+import com.vayukavach.dto.HouseholdDtos.ActionDto;
+import com.vayukavach.dto.HouseholdDtos.ActionStatusRequest;
+import com.vayukavach.dto.HouseholdDtos.FilterEquipmentDto;
+import com.vayukavach.dto.HouseholdDtos.FilterLogRequest;
+import com.vayukavach.dto.HouseholdDtos.WellnessCheckinRequest;
+import com.vayukavach.dto.TelemetryDtos.HazardPinRequest;
 import com.vayukavach.security.RateLimitService;
 import com.vayukavach.service.HouseholdActionService;
 import jakarta.servlet.http.HttpServletRequest;

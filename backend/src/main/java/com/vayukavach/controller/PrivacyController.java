@@ -1,7 +1,7 @@
 package com.vayukavach.controller;
 
 import com.vayukavach.domain.Household;
-import com.vayukavach.dto.ApiDtos.PrivacySettingsRequest;
+import com.vayukavach.dto.AuthDtos.PrivacySettingsRequest;
 import com.vayukavach.security.PromptSanitizer;
 import com.vayukavach.service.HouseholdContextService;
 import com.vayukavach.service.PrivacyVaultService;
